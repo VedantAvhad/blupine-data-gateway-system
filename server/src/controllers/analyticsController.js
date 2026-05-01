@@ -29,7 +29,7 @@ export const getAvgPerMinute = async (req, res) => {
     });
 
   } catch (err) {
-    console.error("Analytics Error:", err);
+    console.error("Analytics Error:", err.message);
     res.status(500).json({
       success: false,
       message: err.message

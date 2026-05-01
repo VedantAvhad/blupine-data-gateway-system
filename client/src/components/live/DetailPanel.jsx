@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import AnalyticsChart from "../analytics/AnalyticsChart";
 
 // 🔥 Status color logic
 const getStatusColor = (status) => {
@@ -22,6 +23,7 @@ const DetailPanel = ({ selected, liveData }) => {
 
   const deviceName = selected?.data?.name;
   const deviceData = liveData[deviceName];
+  const [selectedTag, setSelectedTag] = useState(null);
 
   // ================= NO DATA =================
   if (!deviceData) {
@@ -51,8 +53,14 @@ const DetailPanel = ({ selected, liveData }) => {
             const isStatus = key.toLowerCase().includes("status");
 
             return (
-              <tr key={key}>
-                <td>{key}</td>
+              <tr
+                key={key}
+                style={{
+                  cursor: "pointer",
+                  background: selectedTag === key ? "#eef5ff" : "transparent"
+                }}
+                onClick={() => setSelectedTag(key)}
+              >
 
                 {/* VALUE */}
                 <td>
@@ -81,8 +89,13 @@ const DetailPanel = ({ selected, liveData }) => {
       </table>
 
       {/* ================= FUTURE PLACEHOLDER ================= */}
-      <div className="mt-3 text-muted" style={{ fontSize: "13px" }}>
-        Logs, trends, and raw values will appear here in future
+      <div className="mt-4">
+        <h6>Trend</h6>
+
+        <AnalyticsChart
+          deviceId={selected.data.id}   // ✅ correct from tree
+          tag={selectedTag}            // ✅ dynamic
+        />
       </div>
     </div>
   );

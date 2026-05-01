@@ -7,7 +7,7 @@ export const enableUUID = async () => {
     await pool.query(`CREATE EXTENSION IF NOT EXISTS pgcrypto;`);
     console.log("✅ UUID extensions ready");
   } catch (err) {
-    console.error("Error enabling UUID extensions:", err);
+    console.error("Error enabling UUID extensions:", err.message);
   }
 };
 
@@ -34,7 +34,7 @@ export const initUsersTable = async () => {
 
     console.log("✅ users ready");
   } catch (err) {
-    console.error("Error creating users:", err);
+    console.error("Error creating users:", err.message);
   }
 };
 
@@ -49,7 +49,7 @@ export const initDeviceTypesTable = async () => {
 
     console.log("✅ device_types ready");
   } catch (err) {
-    console.error("Error creating device_types:", err);
+    console.error("Error creating device_types:", err.message);
   }
 };
 
@@ -68,7 +68,7 @@ export const initMakesTable = async () => {
 
     console.log("✅ makes ready");
   } catch (err) {
-    console.error("Error creating makes:", err);
+    console.error("Error creating makes:", err.message);
   }
 };
 
@@ -128,7 +128,7 @@ export const initRegistersTable = async () => {
 
     console.log("✅ registers ready");
   } catch (err) {
-    console.error("Error creating registers:", err);
+    console.error("Error creating registers:", err.message);
   }
 };
 
@@ -151,7 +151,7 @@ export const initRegisterBitsTable = async () => {
 
     console.log("✅ register_bits ready");
   } catch (err) {
-    console.error("Error creating register_bits:", err);
+    console.error("Error creating register_bits:", err.message);
   }
 };
 
@@ -283,6 +283,27 @@ export const initDeviceLatestTable = async () => {
   console.log("✅ device_latest ready");
 };
 
+export const initDeviceEventsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_events (
+      id SERIAL PRIMARY KEY,
+      device_id INT REFERENCES devices(id) ON DELETE CASCADE,
+      tag TEXT,
+      value NUMERIC,
+      event_type TEXT,
+      message TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_events_device_time
+    ON device_events(device_id, created_at DESC);
+  `);
+
+  console.log("✅ device_events ready");
+};
+
 export const initAllTables = async () => {
   const client = await pool.connect();
 
@@ -308,11 +329,12 @@ export const initAllTables = async () => {
     await initDeviceValuesTable();
     await initDeviceLatestTable();
     await initDeviceValuesMinuteTable();
+    await initDeviceEventsTable();
     await client.query("COMMIT");
     console.log("✅ All tables initialized successfully");
   } catch (err) {
     await client.query("ROLLBACK");
-    console.error("❌ Error initializing tables:", err);
+    console.error("❌ Error initializing tables:", err.message);
   } finally {
     client.release();
   }

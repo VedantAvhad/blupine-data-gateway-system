@@ -105,7 +105,7 @@ app.use("/api/upload", uploadRoutes);
 
 // ================= GLOBAL ERROR HANDLER =================
 app.use((err, req, res, next) => {
-  console.error("❌ Server Error:", err);
+  console.error("❌ Server Error:", err.message);
   res.status(500).json({
     message: err.message || "Internal Server Error",
   });
