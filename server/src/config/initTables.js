@@ -1,0 +1,319 @@
+import pool from "./db.js";
+
+// UUID (already yours)
+export const enableUUID = async () => {
+  try {
+    await pool.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`);
+    await pool.query(`CREATE EXTENSION IF NOT EXISTS pgcrypto;`);
+    console.log("✅ UUID extensions ready");
+  } catch (err) {
+    console.error("Error enabling UUID extensions:", err);
+  }
+};
+
+export const initUsersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        username TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT DEFAULT 'VIEWER',
+        created_at TIMESTAMP DEFAULT NOW(),
+
+        -- 🔥 NEW: prevent empty username
+        CONSTRAINT chk_username_not_empty CHECK (length(username) > 0)
+      );
+    `);
+
+    // 🔥 NEW: faster login lookup
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    `);
+
+    console.log("✅ users ready");
+  } catch (err) {
+    console.error("Error creating users:", err);
+  }
+};
+
+export const initDeviceTypesTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS device_types (
+        id SERIAL PRIMARY KEY,
+        name TEXT UNIQUE NOT NULL
+      );
+    `);
+
+    console.log("✅ device_types ready");
+  } catch (err) {
+    console.error("Error creating device_types:", err);
+  }
+};
+
+export const initMakesTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS makes (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        device_type_id INT REFERENCES device_types(id) ON DELETE CASCADE,
+
+        -- 🔥 NEW: avoid duplicate make per device type
+        UNIQUE (name, device_type_id)
+      );
+    `);
+
+    console.log("✅ makes ready");
+  } catch (err) {
+    console.error("Error creating makes:", err);
+  }
+};
+
+export const initModelsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS models (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      make_id INT REFERENCES makes(id) ON DELETE CASCADE,
+
+      -- 🔥 NEW: prevent duplicate model per make
+      UNIQUE (name, make_id)
+    );
+  `);
+
+  console.log("✅ models ready");
+};
+
+export const initRegistersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS registers (
+        id SERIAL PRIMARY KEY,
+
+        model_id INT REFERENCES models(id) ON DELETE CASCADE,
+
+        address INT NOT NULL,
+        function_code INT NOT NULL,
+
+        type TEXT CHECK (type IN ('U16','S16','U32','S32')) NOT NULL,
+        multiplier NUMERIC DEFAULT 1,
+
+        unit TEXT,
+        display_name TEXT NOT NULL,
+        tag TEXT,
+
+        category TEXT,
+        is_bitwise BOOLEAN DEFAULT FALSE,
+        description TEXT,
+
+        UNIQUE (model_id, address),
+        UNIQUE (model_id, tag),
+
+        -- 🔥 NEW: valid Modbus function codes only
+        CONSTRAINT chk_function_code CHECK (function_code IN (1,2,3,4)),
+
+        -- 🔥 NEW: prevent negative address
+        CONSTRAINT chk_address_positive CHECK (address >= 0)
+      );
+    `);
+
+    // existing index
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_registers_model
+      ON registers(model_id);
+    `);
+
+    console.log("✅ registers ready");
+  } catch (err) {
+    console.error("Error creating registers:", err);
+  }
+};
+
+export const initRegisterBitsTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS register_bits (
+        id SERIAL PRIMARY KEY,
+        register_id INT REFERENCES registers(id) ON DELETE CASCADE,
+        bit_position INT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+
+        unique (register_id, bit_position),
+
+        -- 🔥 NEW: bit must be 0–31
+        CONSTRAINT chk_bit_range CHECK (bit_position >= 0 AND bit_position <= 31)
+      );
+    `);
+
+    console.log("✅ register_bits ready");
+  } catch (err) {
+    console.error("Error creating register_bits:", err);
+  }
+};
+
+export const initPlantsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS plants (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      location TEXT,
+      created_at TIMESTAMP DEFAULT NOW(),
+
+      -- 🔥 NEW: prevent duplicate plant names
+      UNIQUE(name)
+    );
+  `);
+
+  console.log("✅ plants ready");
+};
+
+export const initPlantDeviceTypesTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS plant_device_types (
+      id SERIAL PRIMARY KEY,
+      plant_id INT REFERENCES plants(id) ON DELETE CASCADE,
+      device_type_id INT REFERENCES device_types(id) ON DELETE CASCADE,
+
+      UNIQUE (plant_id, device_type_id)
+    );
+  `);
+
+  console.log("✅ plant_device_types ready");
+};
+
+export const initDevicesTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS devices (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+
+      plant_id INT REFERENCES plants(id) ON DELETE CASCADE,
+      model_id INT REFERENCES models(id) ON DELETE CASCADE,
+
+      ip TEXT NOT NULL,
+      port INT DEFAULT 502,
+      slave_id INT NOT NULL,
+      protocol TEXT DEFAULT 'MODBUS_TCP',
+
+      created_at TIMESTAMP DEFAULT NOW(),
+      last_seen TIMESTAMP,
+
+      UNIQUE(ip, port, slave_id),
+
+      -- 🔥 NEW: valid port range
+      CONSTRAINT chk_port_range CHECK (port >= 1 AND port <= 65535),
+
+      -- 🔥 NEW: valid slave id range
+      CONSTRAINT chk_slave_range CHECK (slave_id >= 1 AND slave_id <= 255)
+    );
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_devices_model
+    ON devices(model_id);
+  `);
+
+  // 🔥 NEW: fast lookup for live ingestion
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_devices_name
+    ON devices(name);
+  `);
+
+  console.log("✅ devices ready");
+};
+
+export const initDeviceValuesTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_values (
+      id SERIAL PRIMARY KEY,
+      device_id INT REFERENCES devices(id) ON DELETE CASCADE,
+      tag TEXT,
+      value NUMERIC,
+      unit TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_device_time
+    ON device_values(device_id, created_at DESC);
+  `);
+
+  console.log("✅ device_values ready");
+};
+
+// ================= MINUTE AGGREGATION =================
+export const initDeviceValuesMinuteTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_values_minute (
+      id SERIAL PRIMARY KEY,
+      device_id INT REFERENCES devices(id) ON DELETE CASCADE,
+      tag TEXT,
+      minute_bucket TIMESTAMP,
+      avg_value NUMERIC,
+
+      UNIQUE(device_id, tag, minute_bucket)
+    );
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_minute_lookup
+    ON device_values_minute(device_id, tag, minute_bucket DESC);
+  `);
+
+  console.log("✅ device_values_minute ready");
+};
+
+export const initDeviceLatestTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_latest (
+      device_id INT REFERENCES devices(id) ON DELETE CASCADE,
+      tag TEXT,
+      value NUMERIC,
+      unit TEXT,
+      updated_at TIMESTAMP DEFAULT NOW(),
+      PRIMARY KEY (device_id, tag)
+    );
+  `);
+
+  console.log("✅ device_latest ready");
+};
+
+export const initAllTables = async () => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await enableUUID();
+
+    // BASE TABLES
+    await initUsersTable();
+    await initDeviceTypesTable();
+    await initMakesTable();
+
+    // DEPENDENT TABLES
+    await initModelsTable();
+    await initPlantsTable();
+    await initPlantDeviceTypesTable();
+
+    // FINAL LAYER
+    await initDevicesTable();
+    await initRegistersTable();
+    await initRegisterBitsTable();
+    await initDeviceValuesTable();
+    await initDeviceLatestTable();
+    await initDeviceValuesMinuteTable();
+    await client.query("COMMIT");
+    console.log("✅ All tables initialized successfully");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("❌ Error initializing tables:", err);
+  } finally {
+    client.release();
+  }
+};
