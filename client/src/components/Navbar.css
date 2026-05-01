@@ -1,0 +1,149 @@
+    /* Navbar base */
+.navbar-custom {
+  background-color: #ffffff;
+  border-bottom: 1px solid #ddd;
+  padding: 0.5rem 1rem;
+  z-index: 1000;
+}
+
+/* Navbar container */
+.navbar-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Logo */
+.navbar-logo-img {
+  height: 60px;
+  object-fit: contain;
+}
+
+/* Right actions wrapper */
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Notification bell */
+.navbar-notification {
+  position: relative;
+  color: #333;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  background-color: #02cbff;
+  color: #000;
+  font-size: 0.7rem;
+  font-weight: bold;
+  padding: 2px 6px;
+  border-radius: 50%;
+}
+
+/* Profile circle - first letter avatar */
+.navbar-profile-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #02cbff;
+  color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  border: none;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.navbar-profile-circle:hover {
+  transform: scale(1.1);
+  background-color: #00bfff;
+}
+
+/* Dropdown menu */
+.dropdown-menu {
+  min-width: 160px;
+  background-color: #fff;
+  border: 1px solid #ddd;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  border-radius: 8px;
+  text-align: center;
+  padding: 0.25rem 0;
+}
+
+.dropdown-item {
+  color: #000;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  transition: background-color 0.2s ease;
+}
+
+.dropdown-item:hover {
+  background-color: #cfc8c8;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .navbar-logo-img {
+    height: 50px;
+  }
+
+  .navbar-profile-circle {
+    width: 35px;
+    height: 35px;
+    font-size: 1rem;
+  }
+
+  .notification-badge {
+    font-size: 0.6rem;
+    top: -4px;
+    right: -6px;
+  }
+
+  .navbar-actions {
+    gap: 0.5rem;
+  }
+}
+
+.profile-ticker {
+  background: #fff3cd;
+  color: #856404;
+  padding: 8px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.profile-ticker:hover {
+  background: #ffe69c;
+}
+
+.ticker-track {
+  display: inline-block;
+  padding-left: 100%;
+  animation: ticker-scroll 18s linear infinite;
+}
+
+.profile-ticker:hover .ticker-track {
+  animation-play-state: paused; /* pause on hover */
+}
+
+.ticker-track span {
+  margin-right: 60px;
+  font-weight: 500;
+}
+
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}

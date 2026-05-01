@@ -1,0 +1,127 @@
+/* ================= CONTAINER ================= */
+.overview-container {
+  width: 100%;
+}
+
+/* ================= TABLE WRAPPER ================= */
+.table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+}
+
+/* ================= TABLE ================= */
+.overview-table {
+  min-width: 600px;
+}
+
+.overview-table th,
+.overview-table td {
+  white-space: nowrap;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+/* ================= STICKY COLUMN ================= */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  background: #fff;
+  z-index: 3;
+  font-weight: 500;
+  border-right: 2px solid #ddd;
+}
+
+/* ================= HEADER ================= */
+.overview-table thead th {
+  background: #fafafa;
+  font-weight: 600;
+  border-bottom: 2px solid #ddd;
+}
+
+/* grouped header row */
+.group-header {
+  text-align: center;
+  background: #f5f5f5;
+  font-weight: 600;
+  border-bottom: 1px solid #ddd;
+}
+
+/* ================= ROW HOVER ================= */
+.overview-table tbody tr:hover {
+  background-color: #f0f8ff;
+  cursor: pointer;
+}
+
+/* ================= DROPDOWN FILTER ================= */
+.column-filter-dropdown {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+/* dropdown button spacing */
+.column-filter-dropdown button {
+  font-size: 13px;
+}
+
+/* dropdown panel */
+.dropdown-panel {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 10px;
+  z-index: 10;
+  width: 220px;
+  max-height: 260px;
+  overflow-y: auto;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+/* checkbox list */
+.dropdown-panel label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+
+/* ================= FILTER ACTIONS ================= */
+.filter-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.filter-actions button {
+  font-size: 12px;
+  padding: 2px 6px;
+  border: none;
+  background: #f0f0f0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.filter-actions button:hover {
+  background: #e0e0e0;
+}
+
+/* ================= SCROLLBAR (OPTIONAL NICE TOUCH) ================= */
+.table-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 3px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #999;
+}

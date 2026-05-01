@@ -1,0 +1,54 @@
+.tree-node {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: 0.2s ease;
+}
+
+.tree-node:hover {
+  background: #f1f5f9;
+}
+
+.tree-label {
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+}
+
+.tree-child {
+  margin-left: 18px;
+  border-left: 1px dashed #e5e7eb;
+  padding-left: 10px;
+}
+
+.tree-section-header {
+  font-size: 12px;
+  font-weight: 600;
+  color: #888;
+  margin-top: 6px;
+}
+
+.tree-leaf {
+  margin-top: 2px;
+}
+
+.tree-add-btn {
+  background: transparent;
+  border: none;
+  color: #6366f1;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tree-add-btn:hover {
+  color: #4f46e5;
+}
+
+/* ACTIVE STATE (IMPORTANT) */
+.active {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 600;
+}
