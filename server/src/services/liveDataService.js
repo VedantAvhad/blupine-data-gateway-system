@@ -153,6 +153,15 @@ export const ingestLiveData = async (deviceName, data, io) => {
       console.error("❌ Event insert error:", err.message);
     }
   }
+  // 🔥 EMIT EVENTS TO UI
+  if (io && events.length > 0) {
+    events.forEach(e => {
+      io.emit("event", {
+        device: deviceName,
+        ...e
+      });
+    });
+  }
 
   await pool.query(
     `UPDATE devices SET last_seen = NOW() WHERE id = $1`,

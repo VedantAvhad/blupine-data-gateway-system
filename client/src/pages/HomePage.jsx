@@ -86,8 +86,11 @@ const HomePage = () => {
                   Monitor faults and alarms (coming soon)
                 </Card.Text>
 
-                <Button variant="secondary" disabled>
-                  Coming Soon
+                <Button
+                  variant="danger"
+                  onClick={() => navigate("/events")}
+                >
+                  Go to Events
                 </Button>
               </Card.Body>
             </Card>
