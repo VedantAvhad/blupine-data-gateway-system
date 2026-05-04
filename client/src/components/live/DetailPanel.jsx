@@ -61,6 +61,7 @@ const DetailPanel = ({ selected, liveData }) => {
                 }}
                 onClick={() => setSelectedTag(key)}
               >
+                <td>{key}</td> 
 
                 {/* VALUE */}
                 <td>

@@ -29,7 +29,7 @@ const EventsTable = ({ events, selected }) => {
         <tbody>
           {filtered.map((e, i) => (
             <tr key={i}>
-              <td>{new Date().toLocaleTimeString()}</td>
+              <td>{new Date(e.created_at).toLocaleTimeString()}</td>
               <td>{e.device}</td>
               <td>{e.tag}</td>
               <td>{e.value}</td>

@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pymodbus.client import ModbusTcpClient
 import os
 from dotenv import load_dotenv
+from collections import defaultdict
+import threading
 
 load_dotenv()
 
@@ -20,6 +22,11 @@ MAX_RETRIES = 5
 
 retry_queue = []
 running = True
+
+# =========================
+# SESSION (🔥 improvement)
+# =========================
+session = requests.Session()
 
 # =========================
 # LOGGING
@@ -42,11 +49,11 @@ signal.signal(signal.SIGINT, stop_signal)
 signal.signal(signal.SIGTERM, stop_signal)
 
 # =========================
-# FETCH CONFIG (DB-driven)
+# FETCH CONFIG
 # =========================
 def fetch_config():
     try:
-        res = requests.get(API_CONFIG_URL, timeout=5)
+        res = session.get(API_CONFIG_URL, timeout=5)
         return res.json().get("data", [])
     except Exception as e:
         logging.error(f"Config fetch failed: {e}")
@@ -64,7 +71,7 @@ def map_registers(raw_data, start):
     return {start + i: val for i, val in enumerate(raw_data)}
 
 # =========================
-# BITWISE DECODER (NEW)
+# BITWISE
 # =========================
 def decode_bits(value, bits):
     active = []
@@ -74,7 +81,7 @@ def decode_bits(value, bits):
     return active
 
 # =========================
-# DECODE ENGINE (UPGRADED)
+# DECODE ENGINE
 # =========================
 def decode(register_map, reg):
     addr = reg["address"]
@@ -110,7 +117,6 @@ def decode(register_map, reg):
 
         value = round(value * scale, 3)
 
-        # 🔥 NEW: bitwise support
         if reg.get("is_bitwise"):
             return decode_bits(int(value), reg.get("bits", []))
 
@@ -131,16 +137,16 @@ def read_registers(client, start, count, slave_id, function_code):
         raise ValueError(f"Unsupported function code: {function_code}")
 
 # =========================
-# PUSH + RETRY (IMPROVED)
+# PUSH + RETRY
 # =========================
 def push_to_backend(device_id, data):
     payload = {
-        "device": device_id,   # 🔥 FIX (aligned with backend)
+        "device": device_id,
         "data": data
     }
 
     try:
-        res = requests.post(API_URL, json=payload, timeout=3)
+        res = session.post(API_URL, json=payload, timeout=3)
 
         if res.status_code != 200:
             raise Exception(f"HTTP {res.status_code}")
@@ -155,32 +161,34 @@ def push_to_backend(device_id, data):
             })
 
 # =========================
-# RETRY QUEUE (UPGRADED)
+# RETRY LOOP (🔥 FIXED)
 # =========================
-def retry_failed():
+def retry_loop():
     global retry_queue
 
-    remaining = []
+    while running:
+        remaining = []
 
-    for item in retry_queue:
-        try:
-            res = requests.post(API_URL, json=item["payload"], timeout=3)
+        for item in retry_queue:
+            try:
+                res = session.post(API_URL, json=item["payload"], timeout=3)
 
-            if res.status_code != 200:
-                raise Exception("Retry failed")
+                if res.status_code != 200:
+                    raise Exception("Retry failed")
 
-        except:
-            item["retry"] += 1
+            except:
+                item["retry"] += 1
 
-            if item["retry"] < MAX_RETRIES:
-                remaining.append(item)
-            else:
-                logging.error(f"Dropped after retries: {item}")
+                if item["retry"] < MAX_RETRIES:
+                    remaining.append(item)
+                else:
+                    logging.error(f"Dropped after retries: {item}")
 
-    retry_queue = remaining
+        retry_queue = remaining
+        time.sleep(2)
 
 # =========================
-# DEVICE POLLER (HARDENED)
+# DEVICE POLLER
 # =========================
 def poll_device(device):
     client = ModbusTcpClient(
@@ -193,65 +201,64 @@ def poll_device(device):
 
     while running:
         try:
-            # ================= CONNECT =================
-            if not client.connected:
-                if not client.connect():
-                    retry += 1
-                    wait = min(5 * retry, 30)
+            # 🔥 SAFE CONNECT
+            if not client.connect():
+                retry += 1
+                wait = min(5 * retry, 30)
 
-                    logging.error(
-                        f"{device['device_id']} connect fail → retry in {wait}s"
-                    )
+                logging.error(
+                    f"{device['device_id']} connect fail → retry in {wait}s"
+                )
 
-                    time.sleep(wait)
-                    continue
-
-                logging.info(f"{device['device_id']} connected")
-                retry = 0
-
-            # ================= READ =================
-            start, count = get_range(device["registers"])
-
-            function_code = device["registers"][0].get("function_code", 3)
-
-            response = read_registers(
-                client,
-                start,
-                count,
-                device["slave_id"],
-                function_code
-            )
-
-            if response.isError():
-                logging.error(f"{device['device_id']} read error")
-                time.sleep(2)
+                time.sleep(wait)
                 continue
 
-            mapped = map_registers(response.registers, start)
+            retry = 0
+
+            # ================= GROUP BY FC (🔥 FIX)
+            groups = defaultdict(list)
+
+            for reg in device["registers"]:
+                fc = reg.get("function_code", 3)
+                groups[fc].append(reg)
 
             decoded = {}
 
-            # ================= DECODE =================
-            for reg in device["registers"]:
-                try:
-                    value = decode(mapped, reg)
+            for fc, regs in groups.items():
+                start, count = get_range(regs)
 
-                    decoded[reg["tag"]] = {
-                        "value": value,
-                        "unit": reg.get("unit", "")
-                    }
+                response = read_registers(
+                    client,
+                    start,
+                    count,
+                    device["slave_id"],
+                    fc
+                )
 
-                except Exception as e:
-                    logging.error(
-                        f"{device['device_id']} decode error {reg['tag']}: {e}"
-                    )
+                if response.isError():
+                    logging.error(f"{device['device_id']} read error FC={fc}")
+                    continue
+
+                mapped = map_registers(response.registers, start)
+
+                for reg in regs:
+                    try:
+                        value = decode(mapped, reg)
+
+                        decoded[reg["tag"]] = {
+                            "value": value,
+                            "unit": reg.get("unit", "")
+                        }
+
+                    except Exception as e:
+                        logging.error(
+                            f"{device['device_id']} decode error {reg['tag']}: {e}"
+                        )
 
             logging.info(f"{device['device_id']} DATA: {decoded}")
             print(f"{device['device_id']} → {decoded}")
 
-            # ================= SEND =================
             push_to_backend(device["device_id"], decoded)
-            retry_failed()
 
             time.sleep(device.get("poll_interval", 5))
 
@@ -266,6 +273,9 @@ def poll_device(device):
 def poll():
     threads = {}
 
+    # 🔥 start retry worker
+    threading.Thread(target=retry_loop, daemon=True).start()
+
     while running:
         devices = fetch_config()
 
@@ -276,7 +286,7 @@ def poll():
 
         new_map = {d["device_id"]: d for d in devices}
 
-        # ================= START NEW =================
+        # START NEW
         for device_id, device in new_map.items():
             if device_id not in threads:
                 logging.info(f"Starting {device_id}")
@@ -286,7 +296,7 @@ def poll():
 
                 threads[device_id] = executor
 
-        # ================= REMOVE OLD =================
+        # REMOVE OLD
         for device_id in list(threads.keys()):
             if device_id not in new_map:
                 logging.info(f"Stopping {device_id}")

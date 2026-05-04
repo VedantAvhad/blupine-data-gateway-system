@@ -11,8 +11,20 @@ const EMIT_INTERVAL = 1000;
 // =========================
 const lastStoredMap = new Map();
 const lastEmitMap = new Map();
-const deviceCache = new Map(); // 🔥 cache deviceId
+const deviceCache = new Map();
 const lastValueMap = new Map();
+
+// =========================
+// DB HELPER (centralized)
+// =========================
+const dbQuery = async (query, params) => {
+  try {
+    return await pool.query(query, params);
+  } catch (err) {
+    console.error("❌ DB error:", err.message);
+    throw err;
+  }
+};
 
 // =========================
 // GET DEVICE (WITH CACHE)
@@ -22,12 +34,12 @@ const getDeviceId = async (deviceName) => {
     return deviceCache.get(deviceName);
   }
 
-  const res = await pool.query(
+  const res = await dbQuery(
     "SELECT id FROM devices WHERE name = $1",
     [deviceName]
   );
 
-  if (res.rows.length === 0) {
+  if (!res || res.rows.length === 0) {
     throw new Error(`Device not found: ${deviceName}`);
   }
 
@@ -45,24 +57,25 @@ const sanitizeData = (data) => {
 
   for (const tag in data) {
     const entry = data[tag];
-
     if (!entry || typeof entry !== "object") continue;
 
     let { value, unit } = entry;
 
-    // 🔥 basic validation
     if (value === null || value === undefined) continue;
     if (isNaN(value)) continue;
 
     cleaned[tag] = {
       value: Number(value),
-      unit: unit || null
+      unit: unit || null,
     };
   }
 
   return cleaned;
 };
 
+// =========================
+// HEALTH
+// =========================
 const getHealthStatus = (lastSeen) => {
   if (!lastSeen) return "OFFLINE";
 
@@ -74,37 +87,36 @@ const getHealthStatus = (lastSeen) => {
   return "ONLINE";
 };
 
+// =========================
+// EVENT DETECTION
+// =========================
 const checkForEvents = (deviceId, data) => {
   const events = [];
 
   for (const tag in data) {
     const current = data[tag].value;
-
-    // 🔥 safety guard
     if (typeof current !== "number") continue;
 
     const key = `${deviceId}_${tag}`;
     const previous = lastValueMap.get(key);
 
-    // ================= CHANGE DETECTION =================
     if (previous !== undefined && previous !== current) {
       if (Math.abs(current - previous) > 50) {
         events.push({
           tag,
           value: current,
           type: "SPIKE",
-          message: `Sudden change in ${tag}`
+          message: `Sudden change in ${tag}`,
         });
       }
     }
 
-    // ================= THRESHOLD =================
     if (current > 1000) {
       events.push({
         tag,
         value: current,
         type: "HIGH",
-        message: `${tag} exceeded limit`
+        message: `${tag} exceeded limit`,
       });
     }
 
@@ -118,55 +130,62 @@ const checkForEvents = (deviceId, data) => {
 // MAIN INGEST
 // =========================
 export const ingestLiveData = async (deviceName, data, io) => {
-  // =========================
   // 1. VALIDATION
-  // =========================
   if (!deviceName || !data || typeof data !== "object") {
     throw new Error("Invalid payload");
   }
 
   const cleanData = sanitizeData(data);
+  if (Object.keys(cleanData).length === 0) return;
 
-  if (Object.keys(cleanData).length === 0) {
-    return; // nothing valid
-  }
-
-  // =========================
   // 2. DEVICE ID
-  // =========================
   const deviceId = await getDeviceId(deviceName);
-  // =========================
-  // 2.5 EVENT DETECTION
-  // =========================
+
+  // 2.5 EVENTS
   const events = checkForEvents(deviceId, cleanData);
 
   if (events.length > 0) {
     try {
+      const values = [];
+      const params = [];
+      let i = 1;
+
       for (const e of events) {
-        await pool.query(
-          `INSERT INTO device_events(device_id, tag, value, event_type, message)
-          VALUES($1,$2,$3,$4,$5)`,
-          [deviceId, e.tag, e.value, e.type, e.message]
-        );
+        values.push(`($${i++}, $${i++}, $${i++}, $${i++}, $${i++}, NOW())`);
+        params.push(deviceId, e.tag, e.value, e.type, e.message);
+      }
+
+      const result = await pool.query(
+        `
+        INSERT INTO device_events(device_id, tag, value, event_type, message, created_at)
+        VALUES ${values.join(",")}
+        RETURNING created_at
+        `,
+        params
+      );
+      if (io) {
+        result.rows.forEach((row, index) => {
+          io.emit("event", {
+            device: deviceName,
+            ...events[index],
+            created_at: row.created_at,
+          });
+        });
       }
     } catch (err) {
-      console.error("❌ Event insert error:", err.message);
+      console.error("❌ Event batch insert error:", err.message);
     }
   }
-  // 🔥 EMIT EVENTS TO UI
-  if (io && events.length > 0) {
-    events.forEach(e => {
-      io.emit("event", {
-        device: deviceName,
-        ...e
-      });
-    });
-  }
 
-  await pool.query(
-    `UPDATE devices SET last_seen = NOW() WHERE id = $1`,
-    [deviceId]
-  );
+  // UPDATE LAST SEEN
+  try {
+    await dbQuery(
+      `UPDATE devices SET last_seen = NOW() WHERE id = $1`,
+      [deviceId]
+    );
+  } catch (err) {
+  console.error("❌ Heartbeat update error:", err.message);
+}
 
   // =========================
   // 3. UPSERT LATEST
@@ -179,26 +198,27 @@ export const ingestLiveData = async (deviceName, data, io) => {
     const { value, unit } = cleanData[tag];
     if (typeof value !== "number") continue;
 
-    latestValues.push(
-      `($${i++}, $${i++}, $${i++}, $${i++}, NOW())`
-    );
-
+    latestValues.push(`($${i++}, $${i++}, $${i++}, $${i++}, NOW())`);
     latestParams.push(deviceId, tag, value, unit);
   }
 
   if (latestValues.length > 0) {
-    await pool.query(
-      `
-      INSERT INTO device_latest (device_id, tag, value, unit, updated_at)
-      VALUES ${latestValues.join(",")}
-      ON CONFLICT (device_id, tag)
-      DO UPDATE SET
-        value = EXCLUDED.value,
-        unit = EXCLUDED.unit,
-        updated_at = NOW()
-      `,
-      latestParams
-    );
+    try {
+      await dbQuery(
+        `
+        INSERT INTO device_latest (device_id, tag, value, unit, updated_at)
+        VALUES ${latestValues.join(",")}
+        ON CONFLICT (device_id, tag)
+        DO UPDATE SET
+          value = EXCLUDED.value,
+          unit = EXCLUDED.unit,
+          updated_at = NOW()
+        `,
+        latestParams
+      );
+    } catch (err) {
+      console.error("❌ Latest upsert error:", err.message);
+    }
   }
 
   // =========================
@@ -206,13 +226,23 @@ export const ingestLiveData = async (deviceName, data, io) => {
   // =========================
   const now = Date.now();
   const lastEmit = lastEmitMap.get(deviceId) || 0;
-  const health = getHealthStatus(new Date());
+
+  let lastSeen = null;
+  try {
+    const res = await dbQuery(
+      "SELECT last_seen FROM devices WHERE id=$1",
+      [deviceId]
+    );
+    lastSeen = res.rows[0]?.last_seen;
+  } catch {}
+
+  const health = getHealthStatus(lastSeen);
 
   if (io && now - lastEmit > EMIT_INTERVAL) {
     io.emit("live-data", {
       device: deviceName,
       data: cleanData,
-      health
+      health,
     });
 
     lastEmitMap.set(deviceId, now);
@@ -223,9 +253,7 @@ export const ingestLiveData = async (deviceName, data, io) => {
   // =========================
   const lastStored = lastStoredMap.get(deviceId) || 0;
 
-  if (now - lastStored < HISTORY_INTERVAL) {
-    return;
-  }
+  if (now - lastStored < HISTORY_INTERVAL) return;
 
   lastStoredMap.set(deviceId, now);
 
@@ -240,20 +268,21 @@ export const ingestLiveData = async (deviceName, data, io) => {
     const { value, unit } = cleanData[tag];
     if (typeof value !== "number") continue;
 
-    historyValues.push(
-      `($${j++}, $${j++}, $${j++}, $${j++})`
-    );
-
+    historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++})`);
     historyParams.push(deviceId, tag, value, unit);
   }
 
   if (historyValues.length > 0) {
-    await pool.query(
-      `
-      INSERT INTO device_values (device_id, tag, value, unit)
-      VALUES ${historyValues.join(",")}
-      `,
-      historyParams
-    );
+    try {
+      await dbQuery(
+        `
+        INSERT INTO device_values (device_id, tag, value, unit)
+        VALUES ${historyValues.join(",")}
+        `,
+        historyParams
+      );
+    } catch (err) {
+      console.error("❌ History insert error:", err.message);
+    }
   }
 };

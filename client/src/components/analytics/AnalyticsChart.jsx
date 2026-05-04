@@ -27,7 +27,10 @@ const AnalyticsChart = ({ deviceId, tag }) => {
 
         const formatted = json.data.map((d) => ({
           time: new Date(d.time).toLocaleTimeString(),
-          value: Number(d.avg_value)
+          value: {
+            value: Number(d.avg_value),
+            unit: d.unit || null
+          }
         }));
 
         setData(formatted);
@@ -38,6 +41,11 @@ const AnalyticsChart = ({ deviceId, tag }) => {
     };
 
     fetchData();
+  }, [deviceId, tag]);
+
+  useEffect(() => {
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, [deviceId, tag]);
 
   if (!tag) return <p className="text-muted">Select a parameter to view chart</p>;
@@ -52,7 +60,7 @@ const AnalyticsChart = ({ deviceId, tag }) => {
           <Tooltip />
           <Line
             type="monotone"
-            dataKey="value"
+            dataKey="value.value"
             stroke="#007bff"
             strokeWidth={2}
             dot={false}

@@ -70,7 +70,7 @@ export const createDevice = async (req, res) => {
       return fail(res, 400, "Device already exists (IP + Port + Slave ID)");
     }
 
-    console.error("Create Device Error:", err);
+    console.error("Create Device Error:", err.message);
     return fail(res, 500, "Internal server error");
   }
 };
@@ -84,7 +84,7 @@ export const getDevices = async (req, res) => {
     return success(res, "Devices fetched", data);
 
   } catch (err) {
-    console.error("Get Devices Error:", err);
+    console.error("Get Devices Error:", err.message);
     return fail(res, 500, "Internal server error");
   }
 };
@@ -138,7 +138,7 @@ export const updateDevice = async (req, res) => {
       return fail(res, 400, "Duplicate device (IP + Port + Slave ID)");
     }
 
-    console.error("Update Device Error:", err);
+    console.error("Update Device Error:", err.message);
     return fail(res, 500, "Internal server error");
   }
 };
@@ -152,7 +152,7 @@ export const deleteDevice = async (req, res) => {
     return success(res, "Device deleted", data);
 
   } catch (err) {
-    console.error("Delete Device Error:", err);
+    console.error("Delete Device Error:", err.message);
     return fail(res, 500, "Internal server error");
   }
 };
@@ -168,6 +168,7 @@ export const getPollerConfig = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Get Poller Config Error:", err.message);
     res.status(500).json({ message: err.message });
   }
 };

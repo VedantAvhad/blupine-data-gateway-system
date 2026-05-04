@@ -13,7 +13,11 @@ const LivePage = () => {
   const API = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
-    const socket = io(API);
+    const socket = io(API, {
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 2000
+    });
 
     socket.on("connect", () => {
       console.log("⚡ Connected:", socket.id);

@@ -16,23 +16,33 @@ export const registerUserService = async ({ username, email, password }) => {
   }
 
   // check existing user
-  const existing = await pool.query(
-    "SELECT id FROM users WHERE email=$1",
-    [email]
-  );
+  let existing;
+  try {
+    existing = await pool.query(
+      "SELECT id FROM users WHERE email=$1",
+      [email]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   if (existing.rows.length > 0) {
     throw new Error("User already exists");
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
-
-  const result = await pool.query(
-    `INSERT INTO users(username, email, password_hash)
-     VALUES($1,$2,$3)
-     RETURNING id, username, email, role`,
-    [username.trim(), email.trim(), hashedPassword]
-  );
+  let result;
+  try {    result = await pool.query(
+      `INSERT INTO users(username, email, password_hash)
+       VALUES($1,$2,$3)
+       RETURNING id, username, email, role`,
+      [username.trim(), email.trim(), hashedPassword]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows[0];
 };
@@ -46,10 +56,16 @@ export const loginUserService = async ({ email, password }) => {
     throw new Error("Email and password required");
   }
 
-  const result = await pool.query(
-    "SELECT * FROM users WHERE email=$1",
-    [email.trim()]
-  );
+  let result;
+  try {
+    result = await pool.query(
+      "SELECT * FROM users WHERE email=$1",
+      [email.trim()]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   const user = result.rows[0];
 
@@ -90,10 +106,16 @@ export const verifyUserForResetService = async ({ email }) => {
     throw new Error("Email is required");
   }
 
-  const result = await pool.query(
-    "SELECT id FROM users WHERE email=$1",
-    [email.trim()]
-  );
+  let result;
+  try {
+    result = await pool.query(
+      "SELECT id FROM users WHERE email=$1",
+      [email.trim()]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   const user = result.rows[0];
 
@@ -115,10 +137,16 @@ export const resetPasswordService = async (userId, { password }) => {
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  await pool.query(
-    "UPDATE users SET password_hash=$1 WHERE id=$2",
-    [hashedPassword, userId]
-  );
+  let result;
+  try {
+    result = await pool.query(
+      "UPDATE users SET password_hash=$1 WHERE id=$2",
+      [hashedPassword, userId]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return { success: true };
 };
@@ -127,9 +155,15 @@ export const resetPasswordService = async (userId, { password }) => {
 // GET ALL USERS
 // =============================
 export const getAllUsersService = async () => {
-  const result = await pool.query(
-    "SELECT id, username, email, role FROM users ORDER BY id DESC"
-  );
+  let result;
+  try {
+    result = await pool.query(
+      "SELECT id, username, email, role FROM users ORDER BY id DESC"
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
   return result.rows;
 };
 
@@ -138,10 +172,16 @@ export const getAllUsersService = async () => {
 // GET USER BY ID
 // =============================
 export const getUserByIdService = async (id) => {
-  const result = await pool.query(
+  let result;
+  try {
+    result = await pool.query(
     "SELECT id, username, email, role FROM users WHERE id=$1",
     [id]
   );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows[0];
 };
@@ -153,13 +193,19 @@ export const getUserByIdService = async (id) => {
 export const updateUserService = async (id, data) => {
   const { username, email, role } = data;
 
-  const result = await pool.query(
-    `UPDATE users
-     SET username=$1, email=$2, role=$3
+  let result;
+  try {
+    result = await pool.query(
+      `UPDATE users
+       SET username=$1, email=$2, role=$3,
      WHERE id=$4
      RETURNING id, username, email, role`,
     [username, email, role, id]
   );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows[0];
 };
@@ -169,5 +215,15 @@ export const updateUserService = async (id, data) => {
 // DELETE USER
 // =============================
 export const deleteUserService = async (id) => {
-  await pool.query("DELETE FROM users WHERE id=$1", [id]);
+  let result;
+  try {
+    result = await pool.query("DELETE FROM users WHERE id=$1 RETURNING *", [id]);
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
+
+  if (result.rows.length === 0) return null;
+
+  return { message: "User deleted", data: result.rows[0] };
 };

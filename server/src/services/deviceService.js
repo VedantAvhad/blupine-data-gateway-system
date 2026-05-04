@@ -7,12 +7,18 @@ import pool from "../config/db.js";
 export const createDevice = async (data) => {
   const { name, modelId, plantId, ip, port, slaveId, protocol } = data;
 
-  const result = await pool.query(
-    `INSERT INTO devices(name, model_id, plant_id, ip, port, slave_id, protocol)
-     VALUES($1,$2,$3,$4,$5,$6,$7)
-     RETURNING *`,
-    [name, modelId, plantId, ip, port, slaveId, protocol]
-  );
+  let result;
+  try {
+    result = await pool.query(
+      `INSERT INTO devices(name, model_id, plant_id, ip, port, slave_id, protocol)
+       VALUES($1,$2,$3,$4,$5,$6,$7)
+       RETURNING *`,
+      [name, modelId, plantId, ip, port, slaveId, protocol]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows[0];
 };
@@ -20,8 +26,10 @@ export const createDevice = async (data) => {
 
 // ================= GET =================
 export const getDevices = async () => {
-  const result = await pool.query(`
-    SELECT 
+  let result;
+  try {
+    result = await pool.query(`
+      SELECT 
       d.*,
       p.name as plant_name,
       mo.name as model_name,
@@ -34,6 +42,10 @@ export const getDevices = async () => {
     JOIN device_types dt ON m.device_type_id = dt.id
     ORDER BY d.created_at DESC
   `);
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows;
 };
@@ -43,7 +55,9 @@ export const getDevices = async () => {
 export const updateDevice = async (id, data) => {
   const { name, modelId, plantId, ip, port, slaveId, protocol } = data;
 
-  const result = await pool.query(
+  let result;
+  try {
+    result = await pool.query(
     `UPDATE devices SET
       name=$1,
       model_id=$2,
@@ -56,6 +70,10 @@ export const updateDevice = async (id, data) => {
      RETURNING *`,
     [name, modelId, plantId, ip, port, slaveId, protocol, id]
   );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   return result.rows[0];
 };
@@ -63,10 +81,16 @@ export const updateDevice = async (id, data) => {
 
 // ================= DELETE =================
 export const deleteDevice = async (id) => {
-  const result = await pool.query(
-    "DELETE FROM devices WHERE id=$1 RETURNING *",
-    [id]
-  );
+  let result;
+  try {
+    result = await pool.query(
+      "DELETE FROM devices WHERE id=$1 RETURNING *",
+      [id]
+    );
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   // 🔥 ensure delete actually happened
   if (result.rows.length === 0) {
@@ -91,11 +115,13 @@ const getRegisterCount = (type) => {
 
 // ================= POLLER CONFIG =================
 export const getPollerConfig = async () => {
-  const result = await pool.query(`
-    SELECT 
-      d.id,
-      d.name AS device_id,
-      d.ip,
+  let result;
+  try {
+    result = await pool.query(`
+      SELECT 
+        d.id,
+        d.name AS device_name,
+        d.ip,
       d.port,
       d.slave_id,
       d.protocol,
@@ -117,15 +143,19 @@ export const getPollerConfig = async () => {
 
     ORDER BY d.id, r.address
   `);
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 
   // ================= GROUP INTO DEVICE STRUCTURE =================
   const map = {};
 
   result.rows.forEach((row) => {
     // 🔥 initialize device
-    if (!map[row.device_id]) {
-      map[row.device_id] = {
-        device_id: row.device_id,
+    if (!map[row.device_name]) {
+      map[row.device_name] = {
+        device_name: row.device_name,
         ip: row.ip,
         port: row.port,
         slave_id: row.slave_id,
@@ -137,7 +167,7 @@ export const getPollerConfig = async () => {
     // 🔥 guard (future safe if LEFT JOIN added later)
     if (row.address === null || row.address === undefined) return;
 
-    map[row.device_id].registers.push({
+    map[row.device_name].registers.push({
       address: row.address,
       count: getRegisterCount(row.type),  // 🔥 improved logic
       function_code: row.function_code,

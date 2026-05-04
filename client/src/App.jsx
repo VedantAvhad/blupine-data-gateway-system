@@ -19,10 +19,10 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 // Modular routes
 import { authRoutes } from "./routes/authRoutes";
+import EventsPage from "./pages/EventsPage";
 
 function App() {
   return (
-    <AuthProvider>
       <div className="app d-flex flex-column min-vh-100">
         
         {/* NAVBAR */}
@@ -89,6 +89,14 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/events"
+              element={
+                <ProtectedRoute>
+                  <EventsPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* ================= FALLBACK ================= */}
             <Route path="*" element={<h1>404 Not Found</h1>} />
@@ -99,7 +107,6 @@ function App() {
         {/* FOOTER */}
         <Footer />
       </div>
-    </AuthProvider>
   );
 }
 

@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 
 export const runMinuteAggregation = async () => {
+  try {
   await pool.query(`
     INSERT INTO device_values_minute (device_id, tag, minute_bucket, avg_value)
     SELECT
@@ -14,4 +15,8 @@ export const runMinuteAggregation = async () => {
     ON CONFLICT (device_id, tag, minute_bucket)
     DO UPDATE SET avg_value = EXCLUDED.avg_value
   `);
+  } catch (err) {
+    console.error("❌ DB Error:", err.message);
+    throw err;
+  }
 };
