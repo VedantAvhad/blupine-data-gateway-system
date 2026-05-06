@@ -16,6 +16,13 @@ export const getAvgPerMinute = async (req, res) => {
       ? new Date(from)
       : new Date(toTime.getTime() - 60 * 60 * 1000); // default 1 hour
 
+    if (isNaN(Number(deviceId))) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid deviceId"
+      });
+    }
+
     const data = await service.getAvgPerMinute(
       deviceId,
       tag,

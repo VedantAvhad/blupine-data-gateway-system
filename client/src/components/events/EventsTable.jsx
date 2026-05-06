@@ -1,14 +1,27 @@
 import React from "react";
 
 const getColor = (type) => {
-  if (type === "HIGH") return "red";
-  if (type === "SPIKE") return "orange";
-  return "gray";
+  switch (type) {
+    case "HIGH":
+      return "red";
+
+    case "SPIKE":
+      return "orange";
+
+    case "LOW":
+      return "blue";
+
+    case "FAULT":
+      return "purple";
+
+    default:
+      return "gray";
+  }
 };
 
 const EventsTable = ({ events, selected }) => {
   const filtered = selected?.data?.name
-    ? events.filter(e => e.device === selected.data.name)
+    ? events.filter(e => e.deviceName === selected.data.name)
     : events;
 
   return (
@@ -30,7 +43,7 @@ const EventsTable = ({ events, selected }) => {
           {filtered.map((e, i) => (
             <tr key={i}>
               <td>{new Date(e.created_at).toLocaleTimeString()}</td>
-              <td>{e.device}</td>
+              <td>{e.deviceName}</td>
               <td>{e.tag}</td>
               <td>{e.value}</td>
               <td style={{

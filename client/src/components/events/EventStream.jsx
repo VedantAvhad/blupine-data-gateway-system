@@ -15,7 +15,7 @@ const EventStream = ({ events }) => {
             borderBottom: "1px solid #eee",
             padding: "4px 0"
           }}>
-            ⚠️ {e.device} → {e.tag} = {e.value} ({e.type})
+            ⚠️ {e.deviceName} → {e.tag} = {e.value} ({e.type})
           </div>
         ))}
       </div>

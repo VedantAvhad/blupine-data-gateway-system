@@ -131,8 +131,37 @@ export const getUserById = async (req, res) => {
 // =============================
 export const updateUser = async (req, res) => {
   try {
+    const targetUserId = Number(req.params.id);
+    const currentUser = req.user;
+
+    // 🚫 prevent self-edit
+    if (currentUser.id === targetUserId) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot edit your own account"
+      });
+    }
+
+    // 🔍 get target user
+    const targetUser = await getUserByIdService(targetUserId);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    // 🚫 prevent editing other admins
+    if (targetUser.role === "ADMIN") {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot edit another admin"
+      });
+    }
+
     const updatedUser = await updateUserService(
-      req.params.id,
+      targetUserId,
       req.body
     );
 
@@ -143,9 +172,11 @@ export const updateUser = async (req, res) => {
     });
 
   } catch (err) {
-    return res.status(400).json({
+    console.error("❌ Update User Error:", err.message);
+
+    return res.status(500).json({
       success: false,
-      error: err.message
+      message: "Internal server error"
     });
   }
 };
@@ -156,7 +187,36 @@ export const updateUser = async (req, res) => {
 // =============================
 export const deleteUser = async (req, res) => {
   try {
-    await deleteUserService(req.params.id);
+    const targetUserId = Number(req.params.id);
+    const currentUser = req.user;
+
+    // 🚫 prevent self-delete
+    if (currentUser.id === targetUserId) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot delete your own account"
+      });
+    }
+
+    // 🔍 get target user
+    const targetUser = await getUserByIdService(targetUserId);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    // 🚫 prevent deleting other admins
+    if (targetUser.role === "ADMIN") {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot delete another admin"
+      });
+    }
+
+    await deleteUserService(targetUserId);
 
     return res.json({
       success: true,
@@ -164,9 +224,11 @@ export const deleteUser = async (req, res) => {
     });
 
   } catch (err) {
-    return res.status(400).json({
+    console.error("❌ Delete User Error:", err.message);
+
+    return res.status(500).json({
       success: false,
-      error: err.message
+      message: "Internal server error"
     });
   }
 };

@@ -87,6 +87,15 @@ export const AppNavbar = () => {
                   </li>
 
                   <li><hr className="dropdown-divider" /></li>
+                  {user?.role === "ADMIN" && (
+                    <Link className="dropdown-item" to="/admin">
+                      Admin Dashboard
+                    </Link>
+                  )}
+
+                  <Link className="dropdown-item" to="/profile">
+                    Profile
+                  </Link>
 
                   <li>
                     <Link className="dropdown-item" to="/">

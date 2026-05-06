@@ -135,11 +135,14 @@ export const getPollerConfig = async () => {
       r.tag,
       r.category,
       r.is_bitwise,
-      r.endian
+      r.endian,
+      rb.bit_position,
+      rb.name AS bit_name
 
     FROM devices d
     JOIN models mo ON d.model_id = mo.id
     JOIN registers r ON r.model_id = mo.id
+    LEFT JOIN register_bits rb ON rb.register_id = r.id
 
     ORDER BY d.id, r.address
   `);
@@ -167,19 +170,35 @@ export const getPollerConfig = async () => {
     // 🔥 guard (future safe if LEFT JOIN added later)
     if (row.address === null || row.address === undefined) return;
 
-    map[row.device_name].registers.push({
-      address: row.address,
-      count: getRegisterCount(row.type),  // 🔥 improved logic
-      function_code: row.function_code,
-      type: row.type,
-      scale: row.multiplier,
-      unit: row.unit,
-      tag: row.tag,
-      name: row.display_name,
-      category: row.category,
-      is_bitwise: row.is_bitwise,
-      endian: row.endian || "BIG" // 🔥 fallback safety
-    });
+    let register = map[row.device_name].registers.find(
+      r => r.address === row.address && r.tag === row.tag
+    );
+
+    if (!register) {
+      register = {
+        address: row.address,
+        count: getRegisterCount(row.type),
+        function_code: row.function_code,
+        type: row.type,
+        scale: row.multiplier,
+        unit: row.unit,
+        tag: row.tag,
+        name: row.display_name,
+        category: row.category,
+        is_bitwise: row.is_bitwise,
+        endian: row.endian || "BIG",
+        bits: []
+      };
+
+      map[row.device_name].registers.push(register);
+    }
+
+    if (row.bit_position !== null) {
+      register.bits.push({
+        bit: row.bit_position,
+        name: row.bit_name
+      });
+    }
   });
 
   return Object.values(map);

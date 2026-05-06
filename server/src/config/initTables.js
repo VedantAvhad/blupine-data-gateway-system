@@ -98,7 +98,7 @@ export const initRegistersTable = async () => {
         address INT NOT NULL,
         function_code INT NOT NULL,
 
-        type TEXT CHECK (type IN ('U16','S16','U32','S32')) NOT NULL,
+        type TEXT CHECK (type IN ('U16','S16','U32','S32','FLOAT32')) NOT NULL,
         multiplier NUMERIC DEFAULT 1,
 
         unit TEXT,

@@ -90,33 +90,51 @@ const getHealthStatus = (lastSeen) => {
 // =========================
 // EVENT DETECTION
 // =========================
+// =========================
+// EVENT DETECTION
+// =========================
 const checkForEvents = (deviceId, data) => {
   const events = [];
 
   for (const tag in data) {
     const current = data[tag].value;
+
     if (typeof current !== "number") continue;
 
     const key = `${deviceId}_${tag}`;
     const previous = lastValueMap.get(key);
 
-    if (previous !== undefined && previous !== current) {
-      if (Math.abs(current - previous) > 50) {
-        events.push({
-          tag,
-          value: current,
-          type: "SPIKE",
-          message: `Sudden change in ${tag}`,
-        });
-      }
+    // ================= SPIKE =================
+    if (
+      previous !== undefined &&
+      previous !== current &&
+      Math.abs(current - previous) > 50
+    ) {
+      events.push({
+        tag,
+        value: current,
+        type: "SPIKE",
+        message: `Sudden change in ${tag}`,
+      });
     }
 
+    // ================= HIGH =================
     if (current > 1000) {
       events.push({
         tag,
         value: current,
         type: "HIGH",
         message: `${tag} exceeded limit`,
+      });
+    }
+
+    // ================= LOW =================
+    if (current < 10) {
+      events.push({
+        tag,
+        value: current,
+        type: "LOW",
+        message: `${tag} below limit`,
       });
     }
 
@@ -129,7 +147,12 @@ const checkForEvents = (deviceId, data) => {
 // =========================
 // MAIN INGEST
 // =========================
-export const ingestLiveData = async (deviceName, data, io) => {
+export const ingestLiveData = async (
+    deviceName,
+    data,
+    io,
+    timestamp = null
+  ) => {
   // 1. VALIDATION
   if (!deviceName || !data || typeof data !== "object") {
     throw new Error("Invalid payload");
@@ -166,7 +189,7 @@ export const ingestLiveData = async (deviceName, data, io) => {
       if (io) {
         result.rows.forEach((row, index) => {
           io.emit("event", {
-            device: deviceName,
+            deviceName,
             ...events[index],
             created_at: row.created_at,
           });
@@ -198,8 +221,8 @@ export const ingestLiveData = async (deviceName, data, io) => {
     const { value, unit } = cleanData[tag];
     if (typeof value !== "number") continue;
 
-    latestValues.push(`($${i++}, $${i++}, $${i++}, $${i++}, NOW())`);
-    latestParams.push(deviceId, tag, value, unit);
+    latestValues.push(`($${i++}, $${i++}, $${i++}, $${i++}, $${i++})`);
+    latestParams.push(deviceId, tag, value, unit, timestamp || new Date().toISOString());
   }
 
   if (latestValues.length > 0) {
@@ -212,7 +235,7 @@ export const ingestLiveData = async (deviceName, data, io) => {
         DO UPDATE SET
           value = EXCLUDED.value,
           unit = EXCLUDED.unit,
-          updated_at = NOW()
+          updated_at = EXCLUDED.updated_at
         `,
         latestParams
       );
@@ -240,7 +263,7 @@ export const ingestLiveData = async (deviceName, data, io) => {
 
   if (io && now - lastEmit > EMIT_INTERVAL) {
     io.emit("live-data", {
-      device: deviceName,
+      deviceName,
       data: cleanData,
       health,
     });
@@ -268,15 +291,15 @@ export const ingestLiveData = async (deviceName, data, io) => {
     const { value, unit } = cleanData[tag];
     if (typeof value !== "number") continue;
 
-    historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++})`);
-    historyParams.push(deviceId, tag, value, unit);
+    historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++}, $${j++})`);
+    historyParams.push(deviceId, tag, value, unit, timestamp || new Date().toISOString());
   }
 
   if (historyValues.length > 0) {
     try {
       await dbQuery(
         `
-        INSERT INTO device_values (device_id, tag, value, unit)
+        INSERT INTO device_values (device_id, tag, value, unit, created_at)
         VALUES ${historyValues.join(",")}
         `,
         historyParams

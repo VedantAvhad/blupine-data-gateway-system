@@ -1,6 +1,6 @@
 DEVICES = [
     {
-        "device_name": "INV-01",
+        "deviceName": "INV-01",
 
         # 🔌 CONNECTION
         "ip": "127.0.0.1",

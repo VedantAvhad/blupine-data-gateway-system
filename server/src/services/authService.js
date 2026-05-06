@@ -11,19 +11,27 @@ const JWT_SECRET = process.env.JWT_SECRET || "secret";
 // REGISTER
 // =============================
 export const registerUserService = async ({ username, email, password }) => {
+  // =============================
+  // VALIDATION
+  // =============================
   if (!username || !email || !password) {
     throw new Error("All fields are required");
   }
 
-  // check existing user
+  const cleanUsername = username.trim();
+  const cleanEmail = email.trim().toLowerCase();
+
+  // =============================
+  // CHECK EXISTING USER
+  // =============================
   let existing;
   try {
     existing = await pool.query(
-      "SELECT id FROM users WHERE email=$1",
-      [email]
+      "SELECT id FROM users WHERE email = $1",
+      [cleanEmail]
     );
   } catch (err) {
-    console.error("❌ DB Error:", err.message);
+    console.error("❌ DB Error (check user):", err.message);
     throw err;
   }
 
@@ -31,16 +39,41 @@ export const registerUserService = async ({ username, email, password }) => {
     throw new Error("User already exists");
   }
 
+  // =============================
+  // DETERMINE ROLE (FIRST USER = ADMIN)
+  // =============================
+  let role = "USER";
+
+  try {
+    const countRes = await pool.query(`SELECT COUNT(*) FROM users`);
+    const userCount = Number(countRes.rows[0].count);
+
+    if (userCount === 0) {
+      role = "ADMIN"; // 🔥 first user
+    }
+  } catch (err) {
+    console.error("❌ DB Error (count users):", err.message);
+    throw err;
+  }
+
+  // =============================
+  // HASH PASSWORD
+  // =============================
   const hashedPassword = await bcrypt.hash(password, 10);
+
+  // =============================
+  // INSERT USER
+  // =============================
   let result;
-  try {    result = await pool.query(
-      `INSERT INTO users(username, email, password_hash)
-       VALUES($1,$2,$3)
+  try {
+    result = await pool.query(
+      `INSERT INTO users (username, email, password_hash, role)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, username, email, role`,
-      [username.trim(), email.trim(), hashedPassword]
+      [cleanUsername, cleanEmail, hashedPassword, role]
     );
   } catch (err) {
-    console.error("❌ DB Error:", err.message);
+    console.error("❌ DB Error (insert user):", err.message);
     throw err;
   }
 
@@ -197,7 +230,7 @@ export const updateUserService = async (id, data) => {
   try {
     result = await pool.query(
       `UPDATE users
-       SET username=$1, email=$2, role=$3,
+       SET username=$1, email=$2, role=$3
      WHERE id=$4
      RETURNING id, username, email, role`,
     [username, email, role, id]
