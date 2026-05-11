@@ -13,6 +13,17 @@ from threading import Event
 from datetime import datetime, timezone
 import json
 
+import uuid
+
+from queue_db import (
+    init_db,
+    insert_payload
+)
+
+from queue_worker import (
+    queue_worker
+)
+
 load_dotenv()
 
 BASE_URL = os.getenv("VITE_API_URL")
@@ -20,21 +31,21 @@ BASE_URL = os.getenv("VITE_API_URL")
 API_CONFIG_URL = f"{BASE_URL}/api/devices/poller-config"
 API_URL = f"{BASE_URL}/api/live-data"
 
-MAX_QUEUE_SIZE = 1000
-MAX_RETRIES = 5
+# MAX_QUEUE_SIZE = 1000
+# MAX_RETRIES = 5
 
-batch_queue = []
-retry_queue = []
+# batch_queue = []
+# retry_queue = []
 
-BATCH_INTERVAL = 1
+# BATCH_INTERVAL = 1
 
 running = True
 
 # =========================
 # THREAD SAFETY
 # =========================
-batch_lock = threading.Lock()
-retry_lock = threading.Lock()
+# batch_lock = threading.Lock()
+# retry_lock = threading.Lock()
 
 # =========================
 # SESSION
@@ -213,153 +224,181 @@ def read_registers(
 # =========================
 # PUSH TO BATCH QUEUE
 # =========================
+# def push_to_backend(device_name, data):
+
+#     payload = {
+#         "deviceName": device_name,
+#         "timestamp": datetime.now(
+#             timezone.utc
+#         ).isoformat(),
+#         "data": data
+#     }
+
+#     try:
+
+#         with batch_lock:
+
+#             if len(batch_queue) >= MAX_QUEUE_SIZE:
+#                 logging.warning(
+#                     "Batch queue full → dropping payload"
+#                 )
+#                 return
+
+#             batch_queue.append(payload)
+
+#     except Exception as e:
+
+#         logging.error(
+#             f"{device_name} push failed: {e}"
+#         )
+
+#         with retry_lock:
+
+#             if len(retry_queue) < MAX_QUEUE_SIZE:
+
+#                 retry_queue.append({
+#                     "payload": payload,
+#                     "retry": 0
+#                 })
+
 def push_to_backend(device_name, data):
 
     payload = {
+
+        "event_id": str(
+            uuid.uuid4()
+        ),
+
         "deviceName": device_name,
+
         "timestamp": datetime.now(
             timezone.utc
         ).isoformat(),
+
         "data": data
     }
 
     try:
 
-        with batch_lock:
-
-            if len(batch_queue) >= MAX_QUEUE_SIZE:
-                logging.warning(
-                    "Batch queue full → dropping payload"
-                )
-                return
-
-            batch_queue.append(payload)
+        # STORE FIRST
+        insert_payload(payload)
 
     except Exception as e:
 
         logging.error(
-            f"{device_name} push failed: {e}"
+            f"{device_name} queue insert failed: {e}"
         )
-
-        with retry_lock:
-
-            if len(retry_queue) < MAX_QUEUE_SIZE:
-
-                retry_queue.append({
-                    "payload": payload,
-                    "retry": 0
-                })
 
 # =========================
 # RETRY LOOP
 # =========================
-def retry_loop():
+# def retry_loop():
 
-    global retry_queue
+#     global retry_queue
 
-    while running:
+#     while running:
 
-        remaining = []
+#         remaining = []
 
-        with retry_lock:
-            current_retry_queue = retry_queue[:]
-            retry_queue.clear()
+#         with retry_lock:
+#             current_retry_queue = retry_queue[:]
+#             retry_queue.clear()
 
-        for item in current_retry_queue:
+#         for item in current_retry_queue:
 
-            try:
+#             try:
 
-                res = session.post(
-                    API_URL,
-                    json=item["payload"],
-                    timeout=3
-                )
+#                 res = session.post(
+#                     API_URL,
+#                     json=item["payload"],
+#                     timeout=3
+#                 )
 
-                if res.status_code != 200:
-                    raise Exception(
-                        f"HTTP {res.status_code}"
-                    )
+#                 if res.status_code != 200:
+#                     raise Exception(
+#                         f"HTTP {res.status_code}"
+#                     )
 
-            except Exception as e:
+#             except Exception as e:
 
-                logging.error(
-                    f"Retry failed: {e}"
-                )
+#                 logging.error(
+#                     f"Retry failed: {e}"
+#                 )
 
-                item["retry"] += 1
+#                 item["retry"] += 1
 
-                wait = min(
-                    2 ** item["retry"],
-                    30
-                )
+#                 wait = min(
+#                     2 ** item["retry"],
+#                     30
+#                 )
 
-                time.sleep(wait)
+#                 time.sleep(wait)
 
-                if item["retry"] < MAX_RETRIES:
-                    remaining.append(item)
+#                 if item["retry"] < MAX_RETRIES:
+#                     remaining.append(item)
 
-                else:
-                    logging.error(
-                        f"Dropped after retries: {item}"
-                    )
+#                 else:
+#                     logging.error(
+#                         f"Dropped after retries: {item}"
+#                     )
 
-        with retry_lock:
-            retry_queue.extend(remaining)
+#         with retry_lock:
+#             retry_queue.extend(remaining)
 
-        time.sleep(1)
+#         time.sleep(1)
 
-# =========================
-# BATCH SENDER
-# =========================
-def batch_sender_loop():
+# # =========================
+# # BATCH SENDER
+# # =========================
+# def batch_sender_loop():
 
-    while running:
+#     while running:
 
-        try:
+#         try:
 
-            with batch_lock:
+#             with batch_lock:
 
-                if not batch_queue:
-                    payloads = []
+#                 if not batch_queue:
+#                     payloads = []
 
-                else:
-                    payloads = batch_queue[:]
-                    batch_queue.clear()
+#                 else:
+#                     payloads = batch_queue[:]
+#                     batch_queue.clear()
 
-            if not payloads:
-                time.sleep(BATCH_INTERVAL)
-                continue
+#             if not payloads:
+#                 time.sleep(BATCH_INTERVAL)
+#                 continue
 
-            res = session.post(
-                f"{API_URL}/batch",
-                json={"payloads": payloads},
-                timeout=5
-            )
+#             res = session.post(
+#                 f"{API_URL}/batch",
+#                 json={"payloads": payloads},
+#                 timeout=5
+#             )
 
-            if res.status_code != 200:
-                raise Exception(
-                    f"HTTP {res.status_code}"
-                )
+#             if res.status_code != 200:
+#                 raise Exception(
+#                     f"HTTP {res.status_code}"
+#                 )
 
-        except Exception as e:
+#         except Exception as e:
 
-            logging.error(
-                f"Batch send failed: {e}"
-            )
+#             logging.error(
+#                 f"Batch send failed: {e}"
+#             )
 
-            with retry_lock:
+#             with retry_lock:
 
-                for payload in payloads:
+#                 for payload in payloads:
 
-                    if len(retry_queue) >= MAX_QUEUE_SIZE:
-                        break
+#                     if len(retry_queue) >= MAX_QUEUE_SIZE:
+#                         break
 
-                    retry_queue.append({
-                        "payload": payload,
-                        "retry": 0
-                    })
+#                     retry_queue.append({
+#                         "payload": payload,
+#                         "retry": 0
+#                     })
 
-        time.sleep(BATCH_INTERVAL)
+#         time.sleep(BATCH_INTERVAL)
 
 # =========================
 # DEVICE POLLER
@@ -503,13 +542,23 @@ def poll():
     config_hashes = {}
 
     # ================= START WORKERS =================
-    threading.Thread(
-        target=retry_loop,
-        daemon=True
-    ).start()
+    # threading.Thread(
+    #     target=retry_loop,
+    #     daemon=True
+    # ).start()
 
+    # threading.Thread(
+    #     target=batch_sender_loop,
+    #     daemon=True
+    # ).start()
+
+    # ================= INIT SQLITE =================
+    init_db()
+
+    # ================= START QUEUE WORKER =================
     threading.Thread(
-        target=batch_sender_loop,
+        target=queue_worker,
+        args=(lambda: running,),
         daemon=True
     ).start()
 

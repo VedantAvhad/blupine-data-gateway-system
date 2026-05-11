@@ -148,6 +148,7 @@ const checkForEvents = (deviceId, data) => {
 // MAIN INGEST
 // =========================
 export const ingestLiveData = async (
+    eventId,
     deviceName,
     data,
     io,
@@ -291,16 +292,18 @@ export const ingestLiveData = async (
     const { value, unit } = cleanData[tag];
     if (typeof value !== "number") continue;
 
-    historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++}, $${j++})`);
-    historyParams.push(deviceId, tag, value, unit, timestamp || new Date().toISOString());
+    historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++}, $${j++}, $${j++})`);
+    historyParams.push(eventId, deviceId, tag, value, unit, timestamp || new Date().toISOString());
   }
 
   if (historyValues.length > 0) {
     try {
       await dbQuery(
         `
-        INSERT INTO device_values (device_id, tag, value, unit, created_at)
+        INSERT INTO device_values (event_id, device_id, tag, value, unit, created_at)
         VALUES ${historyValues.join(",")}
+        ON CONFLICT (event_id)
+        DO NOTHING
         `,
         historyParams
       );

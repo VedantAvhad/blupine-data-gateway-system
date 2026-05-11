@@ -230,19 +230,23 @@ export const initDeviceValuesTable = async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS device_values (
       id SERIAL PRIMARY KEY,
+      event_id TEXT,
       device_id INT REFERENCES devices(id) ON DELETE CASCADE,
       tag TEXT,
       value NUMERIC,
       unit TEXT,
-      created_at TIMESTAMP DEFAULT NOW()
+      created_at TIMESTAMP DEFAULT NOW(),
+      UNIQUE(event_id, tag)
     );
   `);
-
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_device_time
     ON device_values(device_id, created_at DESC);
   `);
-
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_device_event
+    ON device_values(event_id);
+  `);
   console.log("✅ device_values ready");
 };
 
