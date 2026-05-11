@@ -29,7 +29,7 @@ const LivePage = () => {
       setLiveData((prev) => ({
         ...prev,
         // [incoming.device]: { ...incoming.data, _lastUpdate: Date.now() },
-        [incoming.device]: { ...incoming.data, health: incoming.health },
+        [incoming.deviceName]: { ...incoming.data, health: incoming.health, _lastUpdate: Date.now() },
       }));
     });
 

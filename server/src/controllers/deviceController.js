@@ -172,3 +172,30 @@ export const getPollerConfig = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+export const getDeviceHealth = async (req, res) => {
+
+  try {
+
+    const data =
+      await service.getDeviceHealth();
+
+    res.json({
+      success: true,
+      data
+    });
+
+  } catch (err) {
+
+    console.error(
+      "Get Device Health Error:",
+      err.message
+    );
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};

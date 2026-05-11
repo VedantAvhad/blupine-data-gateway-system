@@ -12,6 +12,7 @@ import threading
 from threading import Event
 from datetime import datetime, timezone
 import json
+import socket
 
 import uuid
 
@@ -30,6 +31,9 @@ BASE_URL = os.getenv("VITE_API_URL")
 
 API_CONFIG_URL = f"{BASE_URL}/api/devices/poller-config"
 API_URL = f"{BASE_URL}/api/live-data"
+POLLER_HEARTBEAT_URL = (
+    f"{BASE_URL}/api/poller/heartbeat"
+)
 
 # MAX_QUEUE_SIZE = 1000
 # MAX_RETRIES = 5
@@ -533,6 +537,35 @@ def poll_device(device, stop_event):
 
     client.close()
 
+def poller_heartbeat_loop():
+
+    hostname = socket.gethostname()
+
+    while running:
+
+        try:
+
+            session.post(
+
+                POLLER_HEARTBEAT_URL,
+
+                json={
+                    "pollerName": hostname,
+                    "status": "ONLINE"
+                },
+
+                timeout=5
+
+            )
+
+        except Exception as e:
+
+            logging.error(
+                f"Heartbeat failed: {e}"
+            )
+
+        time.sleep(10)
+
 # =========================
 # HOT RELOAD LOOP
 # =========================
@@ -559,6 +592,11 @@ def poll():
     threading.Thread(
         target=queue_worker,
         args=(lambda: running,),
+        daemon=True
+    ).start()
+
+    threading.Thread(
+        target=poller_heartbeat_loop,
         daemon=True
     ).start()
 

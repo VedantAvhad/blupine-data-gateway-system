@@ -308,6 +308,40 @@ export const initDeviceEventsTable = async () => {
   console.log("✅ device_events ready");
 };
 
+export const initDeviceHealthTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_health (
+      device_id INT PRIMARY KEY
+      REFERENCES devices(id)
+      ON DELETE CASCADE,
+      status TEXT DEFAULT 'OFFLINE',
+      last_seen TIMESTAMP,
+      reconnect_count INT DEFAULT 0,
+      last_error TEXT,
+      updated_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_health_status
+    ON device_health(status);
+  `);
+  console.log("✅ device_health ready");
+};
+
+export const initPollerHeartbeatTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS poller_heartbeat (
+      id SERIAL PRIMARY KEY,
+      poller_name TEXT UNIQUE,
+      status TEXT DEFAULT 'ONLINE',
+      last_seen TIMESTAMP DEFAULT NOW(),
+      last_error TEXT,
+      updated_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+  console.log("✅ poller_heartbeat ready");
+};
+
 export const initAllTables = async () => {
   const client = await pool.connect();
 
@@ -334,6 +368,8 @@ export const initAllTables = async () => {
     await initDeviceLatestTable();
     await initDeviceValuesMinuteTable();
     await initDeviceEventsTable();
+    await initDeviceHealthTable();
+    await initPollerHeartbeatTable();
     await client.query("COMMIT");
     console.log("✅ All tables initialized successfully");
   } catch (err) {

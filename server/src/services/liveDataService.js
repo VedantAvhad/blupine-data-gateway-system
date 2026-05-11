@@ -204,12 +204,47 @@ export const ingestLiveData = async (
   // UPDATE LAST SEEN
   try {
     await dbQuery(
-      `UPDATE devices SET last_seen = NOW() WHERE id = $1`,
+      `
+      UPDATE devices
+      SET last_seen = NOW()
+      WHERE id = $1
+      `,
+      [deviceId]
+    );
+    await dbQuery(
+      `
+      INSERT INTO device_health (
+        device_id,
+        status,
+        last_seen,
+        updated_at
+      )
+      VALUES (
+        $1,
+        'ONLINE',
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (device_id)
+      DO UPDATE SET
+        status = 'ONLINE',
+        last_seen = NOW(),
+        updated_at = NOW(),
+        reconnect_count =
+        CASE
+          WHEN device_health.status != 'ONLINE'
+          THEN device_health.reconnect_count + 1
+          ELSE device_health.reconnect_count
+        END
+      `,
       [deviceId]
     );
   } catch (err) {
-  console.error("❌ Heartbeat update error:", err.message);
-}
+    console.error(
+      "❌ Health update error:",
+      err.message
+    );
+  }
 
   // =========================
   // 3. UPSERT LATEST
@@ -302,7 +337,7 @@ export const ingestLiveData = async (
         `
         INSERT INTO device_values (event_id, device_id, tag, value, unit, created_at)
         VALUES ${historyValues.join(",")}
-        ON CONFLICT (event_id)
+        ON CONFLICT (event_id, tag)
         DO NOTHING
         `,
         historyParams

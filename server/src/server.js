@@ -20,6 +20,7 @@ import treeRoutes from "./routes/treeRoutes.js";
 import liveDataRoutes from "./routes/liveDataRoutes.js";
 import analyticsRoutes from "./routes/analyticsRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
+import pollerRoutes from "./routes/pollerRoutes.js";
 
 // MIDDLEWARE
 import { authMiddleware } from "./middlewares/authMiddleware.js";
@@ -74,6 +75,51 @@ setInterval(async () => {
   }
 }, 60 * 1000); // every 1 minute
 
+setInterval(async () => {
+  try {
+    await pool.query(`
+      UPDATE device_health
+      SET status =
+        CASE
+          WHEN NOW() - last_seen
+            > INTERVAL '15 seconds'
+          THEN 'OFFLINE'
+          WHEN NOW() - last_seen
+            > INTERVAL '5 seconds'
+          THEN 'STALE'
+          ELSE 'ONLINE'
+        END,
+        updated_at = NOW()
+    `);
+  } catch (err) {
+    console.error(
+      "Health monitor error:",
+      err.message
+    );
+  }
+}, 5000);
+
+setInterval(async () => {
+  try {
+    await pool.query(`
+      UPDATE poller_heartbeat
+      SET status =
+        CASE
+          WHEN NOW() - last_seen
+            > INTERVAL '30 seconds'
+          THEN 'OFFLINE'
+          ELSE 'ONLINE'
+        END,
+        updated_at = NOW()
+    `);
+  } catch (err) {
+    console.error(
+      "Poller monitor error:",
+      err.message
+    );
+  }
+}, 10000);
+
 
 // ================= MIDDLEWARES =================
 app.use(cors());
@@ -99,6 +145,7 @@ app.use("/api/tree", authMiddleware, treeRoutes);
 // 🔌 MACHINE (NO AUTH)
 app.use("/api/live-data", liveDataRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/poller", pollerRoutes);
 
 // 📤 UPLOAD
 app.use("/api/upload", uploadRoutes);

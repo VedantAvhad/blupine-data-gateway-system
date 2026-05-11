@@ -203,3 +203,32 @@ export const getPollerConfig = async () => {
 
   return Object.values(map);
 };
+
+export const getDeviceHealth = async () => {
+
+  const result = await pool.query(`
+
+    SELECT
+
+      d.id,
+      d.name,
+
+      dh.status,
+      dh.last_seen,
+      dh.reconnect_count,
+      dh.last_error,
+
+      dh.updated_at
+
+    FROM devices d
+
+    LEFT JOIN device_health dh
+    ON d.id = dh.device_id
+
+    ORDER BY d.name ASC
+
+  `);
+
+  return result.rows;
+
+};
