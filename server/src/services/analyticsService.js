@@ -7,13 +7,13 @@ export const getAvgPerMinute = async (deviceId, tag, from, to) => {
     result = await pool.query(
       `
       SELECT 
-        minute_bucket as time,
-        avg_value
-      FROM device_values_minute
+        created_at as time,
+        value as avg_value
+      FROM device_values
     WHERE device_id = $1
       AND tag = $2
-      AND minute_bucket BETWEEN $3 AND $4
-    ORDER BY minute_bucket
+      AND created_at BETWEEN $3 AND $4
+    ORDER BY created_at
     `,
     [deviceId, tag, from, to]
   );

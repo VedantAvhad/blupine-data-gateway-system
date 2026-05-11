@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { evaluateAlarms } from "./alarmService.js";
 
 // =========================
 // CONFIG
@@ -12,7 +13,6 @@ const EMIT_INTERVAL = 1000;
 const lastStoredMap = new Map();
 const lastEmitMap = new Map();
 const deviceCache = new Map();
-const lastValueMap = new Map();
 
 // =========================
 // DB HELPER (centralized)
@@ -87,62 +87,6 @@ const getHealthStatus = (lastSeen) => {
   return "ONLINE";
 };
 
-// =========================
-// EVENT DETECTION
-// =========================
-// =========================
-// EVENT DETECTION
-// =========================
-const checkForEvents = (deviceId, data) => {
-  const events = [];
-
-  for (const tag in data) {
-    const current = data[tag].value;
-
-    if (typeof current !== "number") continue;
-
-    const key = `${deviceId}_${tag}`;
-    const previous = lastValueMap.get(key);
-
-    // ================= SPIKE =================
-    if (
-      previous !== undefined &&
-      previous !== current &&
-      Math.abs(current - previous) > 50
-    ) {
-      events.push({
-        tag,
-        value: current,
-        type: "SPIKE",
-        message: `Sudden change in ${tag}`,
-      });
-    }
-
-    // ================= HIGH =================
-    if (current > 1000) {
-      events.push({
-        tag,
-        value: current,
-        type: "HIGH",
-        message: `${tag} exceeded limit`,
-      });
-    }
-
-    // ================= LOW =================
-    if (current < 10) {
-      events.push({
-        tag,
-        value: current,
-        type: "LOW",
-        message: `${tag} below limit`,
-      });
-    }
-
-    lastValueMap.set(key, current);
-  }
-
-  return events;
-};
 
 // =========================
 // MAIN INGEST
@@ -164,42 +108,8 @@ export const ingestLiveData = async (
 
   // 2. DEVICE ID
   const deviceId = await getDeviceId(deviceName);
+  await evaluateAlarms(deviceId, deviceName, cleanData, io);
 
-  // 2.5 EVENTS
-  const events = checkForEvents(deviceId, cleanData);
-
-  if (events.length > 0) {
-    try {
-      const values = [];
-      const params = [];
-      let i = 1;
-
-      for (const e of events) {
-        values.push(`($${i++}, $${i++}, $${i++}, $${i++}, $${i++}, NOW())`);
-        params.push(deviceId, e.tag, e.value, e.type, e.message);
-      }
-
-      const result = await pool.query(
-        `
-        INSERT INTO device_events(device_id, tag, value, event_type, message, created_at)
-        VALUES ${values.join(",")}
-        RETURNING created_at
-        `,
-        params
-      );
-      if (io) {
-        result.rows.forEach((row, index) => {
-          io.emit("event", {
-            deviceName,
-            ...events[index],
-            created_at: row.created_at,
-          });
-        });
-      }
-    } catch (err) {
-      console.error("❌ Event batch insert error:", err.message);
-    }
-  }
 
   // UPDATE LAST SEEN
   try {

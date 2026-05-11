@@ -8,7 +8,7 @@ import pool from "./config/db.js"; // 🔥 REQUIRED (you missed this)
 import { initAllTables } from "./config/initTables.js";
 
 // 🔥 NEW: aggregation service
-import { runMinuteAggregation } from "./services/aggregationService.js";
+import { runDailyAggregation } from "./services/aggregationService.js";
 
 // ROUTES
 import authRoutes from "./routes/authRoutes.js";
@@ -21,6 +21,7 @@ import liveDataRoutes from "./routes/liveDataRoutes.js";
 import analyticsRoutes from "./routes/analyticsRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import pollerRoutes from "./routes/pollerRoutes.js";
+import alarmRoutes from "./routes/alarmRoutes.js";
 
 // MIDDLEWARE
 import { authMiddleware } from "./middlewares/authMiddleware.js";
@@ -39,7 +40,7 @@ setInterval(async () => {
   try {
     await pool.query(`
       DELETE FROM device_values
-      WHERE created_at < NOW() - INTERVAL '7 days'
+      WHERE created_at < NOW() - INTERVAL '30 days'
     `);
 
     console.log("🧹 Raw data cleaned");
@@ -48,32 +49,46 @@ setInterval(async () => {
   }
 }, 60 * 60 * 1000); // every 1 hour
 
-
-// 🔥 CLEANUP MINUTE DATA
+// 🔥 CLEANUP DAILY DATA
 setInterval(async () => {
   try {
     await pool.query(`
-      DELETE FROM device_values_minute
-      WHERE minute_bucket < NOW() - INTERVAL '90 days'
+      DELETE FROM device_values_day
+      WHERE day_bucket
+      < NOW() - INTERVAL '5 years'
     `);
-
-    console.log("🧹 Minute data cleaned");
+    console.log(
+      "🧹 Daily data cleaned"
+    );
   } catch (err) {
-    console.error("Minute cleanup error:", err.message);
+    console.error(
+      "Daily cleanup error:",
+      err.message
+    );
   }
-}, 6 * 60 * 60 * 1000); // every 6 hours
+}, 24 * 60 * 60 * 1000);
 
-
-// 🔥 AGGREGATION JOB (RAW → MINUTE)
+// 🔥 DAILY AGGREGATION
 setInterval(async () => {
-  try {
-    await runMinuteAggregation();
 
-    console.log("📊 Minute aggregation updated");
+  try {
+
+    await runDailyAggregation();
+
+    console.log(
+      "📊 Daily aggregation updated"
+    );
+
   } catch (err) {
-    console.error("Aggregation error:", err.message);
+
+    console.error(
+      "Daily aggregation error:",
+      err.message
+    );
+
   }
-}, 60 * 1000); // every 1 minute
+
+}, 60 * 60 * 1000);
 
 setInterval(async () => {
   try {
@@ -146,6 +161,7 @@ app.use("/api/tree", authMiddleware, treeRoutes);
 app.use("/api/live-data", liveDataRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/poller", pollerRoutes);
+app.use("/api/alarms", authMiddleware, alarmRoutes);
 
 // 📤 UPLOAD
 app.use("/api/upload", uploadRoutes);

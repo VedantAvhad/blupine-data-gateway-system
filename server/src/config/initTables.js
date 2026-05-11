@@ -247,29 +247,57 @@ export const initDeviceValuesTable = async () => {
     CREATE INDEX IF NOT EXISTS idx_device_event
     ON device_values(event_id);
   `);
-  console.log("✅ device_values ready");
+  await pool.query(`
+  CREATE INDEX IF NOT EXISTS idx_raw_tag_time
+  ON device_values(tag, created_at DESC);
+  `);
+    console.log("✅ device_values ready");
 };
 
-// ================= MINUTE AGGREGATION =================
-export const initDeviceValuesMinuteTable = async () => {
+export const initDeviceValuesDayTable = async () => {
+
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS device_values_minute (
+
+    CREATE TABLE IF NOT EXISTS device_values_day (
+
       id SERIAL PRIMARY KEY,
-      device_id INT REFERENCES devices(id) ON DELETE CASCADE,
+
+      device_id INT
+      REFERENCES devices(id)
+      ON DELETE CASCADE,
+
       tag TEXT,
-      minute_bucket TIMESTAMP,
+
+      day_bucket DATE,
+
       avg_value NUMERIC,
 
-      UNIQUE(device_id, tag, minute_bucket)
+      min_value NUMERIC,
+
+      max_value NUMERIC,
+
+      UNIQUE(device_id, tag, day_bucket)
+
     );
+
   `);
 
   await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_minute_lookup
-    ON device_values_minute(device_id, tag, minute_bucket DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_day_lookup
+
+    ON device_values_day(
+      device_id,
+      tag,
+      day_bucket DESC
+    );
+
   `);
 
-  console.log("✅ device_values_minute ready");
+  console.log(
+    "✅ device_values_day ready"
+  );
+
 };
 
 export const initDeviceLatestTable = async () => {
@@ -342,6 +370,130 @@ export const initPollerHeartbeatTable = async () => {
   console.log("✅ poller_heartbeat ready");
 };
 
+export const initAlarmRulesTable = async () => {
+
+  await pool.query(`
+
+    CREATE TABLE IF NOT EXISTS alarm_rules (
+
+      id SERIAL PRIMARY KEY,
+
+      device_id INT
+      REFERENCES devices(id)
+      ON DELETE CASCADE,
+
+      tag TEXT NOT NULL,
+
+      alarm_type TEXT CHECK (alarm_type IN ('HIGH', 'LOW', 'SPIKE')) NOT NULL,
+
+      threshold NUMERIC NOT NULL,
+
+      enabled BOOLEAN DEFAULT TRUE,
+
+      created_at TIMESTAMP DEFAULT NOW(),
+
+      UNIQUE(device_id, tag, alarm_type)
+
+    );
+
+  `);
+
+  console.log(
+    "✅ alarm_rules ready"
+  );
+
+};
+
+export const initAlarmHistoryTable = async () => {
+
+  await pool.query(`
+
+    CREATE TABLE IF NOT EXISTS alarm_history (
+
+      id SERIAL PRIMARY KEY,
+
+      device_id INT
+      REFERENCES devices(id)
+      ON DELETE CASCADE,
+
+      tag TEXT,
+
+      value NUMERIC,
+
+      alarm_type TEXT,
+
+      message TEXT,
+
+      status TEXT DEFAULT 'ACTIVE',
+
+      acknowledged BOOLEAN DEFAULT FALSE,
+
+      acknowledged_by INT
+      REFERENCES users(id),
+
+      acknowledged_at TIMESTAMP,
+
+      created_at TIMESTAMP DEFAULT NOW(),
+
+      cleared_at TIMESTAMP
+
+    );
+
+  `);
+
+  await pool.query(`
+
+    CREATE INDEX IF NOT EXISTS idx_alarm_lookup
+
+    ON alarm_history(
+      device_id,
+      tag,
+      created_at DESC
+    );
+
+  `);
+
+  console.log(
+    "✅ alarm_history ready"
+  );
+
+};
+
+export const initActiveAlarmsTable = async () => {
+
+  await pool.query(`
+
+    CREATE TABLE IF NOT EXISTS active_alarms (
+
+      id SERIAL PRIMARY KEY,
+
+      device_id INT
+      REFERENCES devices(id)
+      ON DELETE CASCADE,
+
+      tag TEXT,
+
+      alarm_type TEXT,
+
+      alarm_history_id INT
+      REFERENCES alarm_history(id)
+      ON DELETE CASCADE,
+
+      created_at TIMESTAMP DEFAULT NOW(),
+
+      UNIQUE(device_id, tag, alarm_type)
+
+    );
+
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_active_alarm_lookup
+    ON active_alarms(device_id, tag, alarm_type);`);
+  console.log(
+    "✅ active_alarms ready"
+  );
+
+};
+
 export const initAllTables = async () => {
   const client = await pool.connect();
 
@@ -365,11 +517,14 @@ export const initAllTables = async () => {
     await initRegistersTable();
     await initRegisterBitsTable();
     await initDeviceValuesTable();
+    await initDeviceValuesDayTable();
     await initDeviceLatestTable();
-    await initDeviceValuesMinuteTable();
     await initDeviceEventsTable();
     await initDeviceHealthTable();
     await initPollerHeartbeatTable();
+    await initAlarmRulesTable();
+    await initAlarmHistoryTable();
+    await initActiveAlarmsTable();
     await client.query("COMMIT");
     console.log("✅ All tables initialized successfully");
   } catch (err) {
