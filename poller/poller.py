@@ -13,6 +13,7 @@ from threading import Event
 from datetime import datetime, timezone
 import json
 import socket
+from logging.handlers import RotatingFileHandler
 
 import uuid
 
@@ -59,10 +60,16 @@ session = requests.Session()
 # =========================
 # LOGGING
 # =========================
+handler = RotatingFileHandler(
+    "modbus_poller.log",
+    maxBytes=10 * 1024 * 1024,
+    backupCount=5
+)
+
 logging.basicConfig(
-    filename="modbus_poller.log",
     level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[handler]
 )
 
 # =========================
@@ -412,7 +419,7 @@ def poll_device(device, stop_event):
     client = ModbusTcpClient(
         device["ip"],
         port=device.get("port", 502),
-        timeout=3
+        timeout=5
     )
 
     retry = 0

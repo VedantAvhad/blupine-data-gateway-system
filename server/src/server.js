@@ -198,6 +198,42 @@ io.on("connection", (socket) => {
 // ================= START =================
 const PORT = process.env.PORT || 5000;
 
+const gracefulShutdown = async () => {
+
+  console.log("🛑 Graceful shutdown...");
+
+  server.close(async () => {
+
+    try {
+
+      await pool.end();
+
+      console.log("✅ DB pool closed");
+
+      process.exit(0);
+
+    } catch (err) {
+
+      console.error(
+        "Shutdown error:",
+        err.message
+      );
+
+      process.exit(1);
+    }
+  });
+};
+
+process.on(
+  "SIGINT",
+  gracefulShutdown
+);
+
+process.on(
+  "SIGTERM",
+  gracefulShutdown
+);
+
 server.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });

@@ -5,8 +5,12 @@
   "main": "server.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+      "start": "node src/server.js",
+      "dev": "nodemon src/server.js",
+      "pm2:start": "pm2 start ecosystem.config.cjs",
+      "pm2:stop": "pm2 stop gateway-backend",
+      "pm2:restart": "pm2 restart gateway-backend",
+      "pm2:logs": "pm2 logs gateway-backend"
   },
   "keywords": [],
   "author": "",
