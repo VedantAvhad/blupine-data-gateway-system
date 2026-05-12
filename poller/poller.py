@@ -3,59 +3,51 @@ import logging
 import struct
 import signal
 import requests
-from concurrent.futures import ThreadPoolExecutor
-from pymodbus.client import ModbusTcpClient
 import os
-from dotenv import load_dotenv
-from collections import defaultdict
-import threading
-from threading import Event
-from datetime import datetime, timezone
 import json
 import socket
-from logging.handlers import RotatingFileHandler
-
+import threading
 import uuid
 
-from queue_db import (
-    init_db,
-    insert_payload
-)
+from dotenv import load_dotenv
+from datetime import datetime, timezone
+from collections import defaultdict
+from threading import Event
+from logging.handlers import RotatingFileHandler
+from concurrent.futures import ThreadPoolExecutor
+from pymodbus.client import ModbusTcpClient
 
-from queue_worker import (
-    queue_worker
-)
+from queue_db import init_db, insert_payload
+from queue_worker import queue_worker
 
+# =========================
+# ENV
+# =========================
 load_dotenv()
 
 BASE_URL = os.getenv("VITE_API_URL")
 
+if not BASE_URL:
+    raise ValueError("VITE_API_URL missing in .env")
+
 API_CONFIG_URL = f"{BASE_URL}/api/devices/poller-config"
 API_URL = f"{BASE_URL}/api/live-data"
-POLLER_HEARTBEAT_URL = (
-    f"{BASE_URL}/api/poller/heartbeat"
-)
-
-# MAX_QUEUE_SIZE = 1000
-# MAX_RETRIES = 5
-
-# batch_queue = []
-# retry_queue = []
-
-# BATCH_INTERVAL = 1
+POLLER_HEARTBEAT_URL = f"{BASE_URL}/api/poller/heartbeat"
 
 running = True
 
 # =========================
-# THREAD SAFETY
-# =========================
-# batch_lock = threading.Lock()
-# retry_lock = threading.Lock()
-
-# =========================
 # SESSION
 # =========================
+adapter = requests.adapters.HTTPAdapter(
+    pool_connections=20,
+    pool_maxsize=50,
+    max_retries=3
+)
+
 session = requests.Session()
+session.mount("http://", adapter)
+session.mount("https://", adapter)
 
 # =========================
 # LOGGING
@@ -77,11 +69,8 @@ logging.basicConfig(
 # =========================
 def stop_signal(*args):
     global running
-
     running = False
-
     logging.info("🛑 Poller shutting down...")
-
 
 signal.signal(signal.SIGINT, stop_signal)
 signal.signal(signal.SIGTERM, stop_signal)
@@ -90,6 +79,7 @@ signal.signal(signal.SIGTERM, stop_signal)
 # FETCH CONFIG
 # =========================
 def fetch_config():
+
     try:
         res = session.get(API_CONFIG_URL, timeout=5)
 
@@ -98,7 +88,7 @@ def fetch_config():
 
         return res.json().get("data", [])
 
-    except Exception as e:
+    except requests.RequestException as e:
         logging.error(f"Config fetch failed: {e}")
         return []
 
@@ -106,6 +96,7 @@ def fetch_config():
 # HELPERS
 # =========================
 def get_range(registers):
+
     start = min(r["address"] for r in registers)
 
     end = max(
@@ -113,8 +104,12 @@ def get_range(registers):
         for r in registers
     )
 
-    return start, end - start + 1
+    count = end - start + 1
 
+    if count > 125:
+        raise ValueError("Modbus register block exceeds 125")
+
+    return start, count
 
 def map_registers(raw_data, start):
     return {
@@ -126,6 +121,7 @@ def map_registers(raw_data, start):
 # BITWISE
 # =========================
 def decode_bits(value, bits):
+
     active = []
 
     for b in bits:
@@ -147,12 +143,11 @@ def decode(register_map, reg):
 
     try:
 
-        # ================= U16 =================
         if dtype == "U16":
             value = register_map.get(addr, 0)
 
-        # ================= S16 =================
         elif dtype == "S16":
+
             val = register_map.get(addr, 0)
 
             value = (
@@ -161,7 +156,6 @@ def decode(register_map, reg):
                 else val
             )
 
-        # ================= U32 =================
         elif dtype == "U32":
 
             r1 = register_map.get(addr, 0)
@@ -172,7 +166,6 @@ def decode(register_map, reg):
 
             value = (r1 << 16) | r2
 
-        # ================= FLOAT32 =================
         elif dtype == "FLOAT32":
 
             r1 = register_map.get(addr, 0)
@@ -190,7 +183,6 @@ def decode(register_map, reg):
 
         value = round(value * scale, 3)
 
-        # ================= BITWISE =================
         if reg.get("is_bitwise"):
             return decode_bits(
                 int(value),
@@ -214,6 +206,7 @@ def read_registers(
 ):
 
     if function_code == 3:
+
         return client.read_holding_registers(
             start,
             count,
@@ -221,6 +214,7 @@ def read_registers(
         )
 
     elif function_code == 4:
+
         return client.read_input_registers(
             start,
             count,
@@ -233,183 +227,24 @@ def read_registers(
         )
 
 # =========================
-# PUSH TO BATCH QUEUE
+# SQLITE QUEUE
 # =========================
-# def push_to_backend(device_name, data):
-
-#     payload = {
-#         "deviceName": device_name,
-#         "timestamp": datetime.now(
-#             timezone.utc
-#         ).isoformat(),
-#         "data": data
-#     }
-
-#     try:
-
-#         with batch_lock:
-
-#             if len(batch_queue) >= MAX_QUEUE_SIZE:
-#                 logging.warning(
-#                     "Batch queue full → dropping payload"
-#                 )
-#                 return
-
-#             batch_queue.append(payload)
-
-#     except Exception as e:
-
-#         logging.error(
-#             f"{device_name} push failed: {e}"
-#         )
-
-#         with retry_lock:
-
-#             if len(retry_queue) < MAX_QUEUE_SIZE:
-
-#                 retry_queue.append({
-#                     "payload": payload,
-#                     "retry": 0
-#                 })
-
 def push_to_backend(device_name, data):
 
     payload = {
-
-        "event_id": str(
-            uuid.uuid4()
-        ),
-
+        "event_id": str(uuid.uuid4()),
         "deviceName": device_name,
-
-        "timestamp": datetime.now(
-            timezone.utc
-        ).isoformat(),
-
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "data": data
     }
 
     try:
-
-        # STORE FIRST
         insert_payload(payload)
 
     except Exception as e:
-
         logging.error(
             f"{device_name} queue insert failed: {e}"
         )
-
-# =========================
-# RETRY LOOP
-# =========================
-# def retry_loop():
-
-#     global retry_queue
-
-#     while running:
-
-#         remaining = []
-
-#         with retry_lock:
-#             current_retry_queue = retry_queue[:]
-#             retry_queue.clear()
-
-#         for item in current_retry_queue:
-
-#             try:
-
-#                 res = session.post(
-#                     API_URL,
-#                     json=item["payload"],
-#                     timeout=3
-#                 )
-
-#                 if res.status_code != 200:
-#                     raise Exception(
-#                         f"HTTP {res.status_code}"
-#                     )
-
-#             except Exception as e:
-
-#                 logging.error(
-#                     f"Retry failed: {e}"
-#                 )
-
-#                 item["retry"] += 1
-
-#                 wait = min(
-#                     2 ** item["retry"],
-#                     30
-#                 )
-
-#                 time.sleep(wait)
-
-#                 if item["retry"] < MAX_RETRIES:
-#                     remaining.append(item)
-
-#                 else:
-#                     logging.error(
-#                         f"Dropped after retries: {item}"
-#                     )
-
-#         with retry_lock:
-#             retry_queue.extend(remaining)
-
-#         time.sleep(1)
-
-# # =========================
-# # BATCH SENDER
-# # =========================
-# def batch_sender_loop():
-
-#     while running:
-
-#         try:
-
-#             with batch_lock:
-
-#                 if not batch_queue:
-#                     payloads = []
-
-#                 else:
-#                     payloads = batch_queue[:]
-#                     batch_queue.clear()
-
-#             if not payloads:
-#                 time.sleep(BATCH_INTERVAL)
-#                 continue
-
-#             res = session.post(
-#                 f"{API_URL}/batch",
-#                 json={"payloads": payloads},
-#                 timeout=5
-#             )
-
-#             if res.status_code != 200:
-#                 raise Exception(
-#                     f"HTTP {res.status_code}"
-#                 )
-
-#         except Exception as e:
-
-#             logging.error(
-#                 f"Batch send failed: {e}"
-#             )
-
-#             with retry_lock:
-
-#                 for payload in payloads:
-
-#                     if len(retry_queue) >= MAX_QUEUE_SIZE:
-#                         break
-
-#                     retry_queue.append({
-#                         "payload": payload,
-#                         "retry": 0
-#                     })
-
-#         time.sleep(BATCH_INTERVAL)
 
 # =========================
 # DEVICE POLLER
@@ -432,11 +267,7 @@ def poll_device(device, stop_event):
             if not client.connect():
 
                 retry += 1
-
-                wait = min(
-                    5 * retry,
-                    30
-                )
+                wait = min(5 * retry, 30)
 
                 logging.error(
                     f"{device['device_name']} "
@@ -444,7 +275,6 @@ def poll_device(device, stop_event):
                 )
 
                 time.sleep(wait)
-
                 continue
 
             retry = 0
@@ -453,13 +283,9 @@ def poll_device(device, stop_event):
             groups = defaultdict(list)
 
             for reg in device["registers"]:
-
-                fc = reg.get(
-                    "function_code",
-                    3
-                )
-
-                groups[fc].append(reg)
+                groups[
+                    reg.get("function_code", 3)
+                ].append(reg)
 
             decoded = {}
 
@@ -494,17 +320,11 @@ def poll_device(device, stop_event):
 
                     try:
 
-                        value = decode(
-                            mapped,
-                            reg
-                        )
+                        value = decode(mapped, reg)
 
                         decoded[reg["tag"]] = {
                             "value": value,
-                            "unit": reg.get(
-                                "unit",
-                                ""
-                            )
+                            "unit": reg.get("unit", "")
                         }
 
                     except Exception as e:
@@ -514,6 +334,19 @@ def poll_device(device, stop_event):
                             f"decode error "
                             f"{reg['tag']}: {e}"
                         )
+
+            if not decoded:
+
+                logging.warning(
+                    f"{device['device_name']} "
+                    f"no valid decoded data"
+                )
+
+                time.sleep(
+                    device.get("poll_interval", 5)
+                )
+
+                continue
 
             logging.info(
                 f"{device['device_name']} DATA: {decoded}"
@@ -539,11 +372,13 @@ def poll_device(device, stop_event):
             )
 
             client.close()
-
             time.sleep(3)
 
     client.close()
 
+# =========================
+# HEARTBEAT LOOP
+# =========================
 def poller_heartbeat_loop():
 
     hostname = socket.gethostname()
@@ -553,23 +388,16 @@ def poller_heartbeat_loop():
         try:
 
             session.post(
-
                 POLLER_HEARTBEAT_URL,
-
                 json={
                     "pollerName": hostname,
                     "status": "ONLINE"
                 },
-
                 timeout=5
-
             )
 
-        except Exception as e:
-
-            logging.error(
-                f"Heartbeat failed: {e}"
-            )
+        except requests.RequestException as e:
+            logging.error(f"Heartbeat failed: {e}")
 
         time.sleep(10)
 
@@ -581,158 +409,170 @@ def poll():
     threads = {}
     config_hashes = {}
 
-    # ================= START WORKERS =================
-    # threading.Thread(
-    #     target=retry_loop,
-    #     daemon=True
-    # ).start()
-
-    # threading.Thread(
-    #     target=batch_sender_loop,
-    #     daemon=True
-    # ).start()
-
     # ================= INIT SQLITE =================
     init_db()
 
-    # ================= START QUEUE WORKER =================
-    threading.Thread(
+    # ================= START WORKERS =================
+    queue_thread = threading.Thread(
         target=queue_worker,
         args=(lambda: running,),
         daemon=True
-    ).start()
+    )
 
-    threading.Thread(
+    heartbeat_thread = threading.Thread(
         target=poller_heartbeat_loop,
         daemon=True
-    ).start()
+    )
+
+    queue_thread.start()
+    heartbeat_thread.start()
 
     # ================= MAIN LOOP =================
     while running:
 
-        devices = fetch_config()
+        try:
 
-        if not devices:
+            devices = fetch_config()
 
-            logging.warning(
-                "No devices from backend"
+            if not devices:
+
+                logging.warning(
+                    "No devices from backend"
+                )
+
+                time.sleep(5)
+                continue
+
+            new_map = {}
+
+            # ================= BUILD HASH MAP =================
+            for d in devices:
+
+                device_key = (
+                    f"{d['device_name']}_"
+                    f"{d['ip']}_"
+                    f"{d['slave_id']}"
+                )
+
+                new_map[device_key] = {
+                    "config": d,
+                    "hash": json.dumps(
+                        d,
+                        sort_keys=True
+                    )
+                }
+
+            # ================= START NEW =================
+            for device_key, item in new_map.items():
+
+                device = item["config"]
+                config_hash = item["hash"]
+
+                if device_key not in threads:
+
+                    logging.info(
+                        f"Starting {device_key}"
+                    )
+
+                    executor = ThreadPoolExecutor(
+                        max_workers=1
+                    )
+
+                    stop_event = Event()
+
+                    executor.submit(
+                        poll_device,
+                        device,
+                        stop_event
+                    )
+
+                    threads[device_key] = {
+                        "executor": executor,
+                        "stop_event": stop_event
+                    }
+
+                    config_hashes[
+                        device_key
+                    ] = config_hash
+
+            # ================= CONFIG CHANGE =================
+            for device_key, item in new_map.items():
+
+                if device_key not in threads:
+                    continue
+
+                new_hash = item["hash"]
+
+                if (
+                    config_hashes.get(device_key)
+                    != new_hash
+                ):
+
+                    logging.info(
+                        f"{device_key} config changed "
+                        f"→ restarting"
+                    )
+
+                    threads[device_key][
+                        "stop_event"
+                    ].set()
+
+                    threads[device_key][
+                        "executor"
+                    ].shutdown(wait=False)
+
+                    executor = ThreadPoolExecutor(
+                        max_workers=1
+                    )
+
+                    stop_event = Event()
+
+                    executor.submit(
+                        poll_device,
+                        item["config"],
+                        stop_event
+                    )
+
+                    threads[device_key] = {
+                        "executor": executor,
+                        "stop_event": stop_event
+                    }
+
+                    config_hashes[
+                        device_key
+                    ] = new_hash
+
+            # ================= REMOVE OLD =================
+            for device_key in list(threads.keys()):
+
+                if device_key not in new_map:
+
+                    logging.info(
+                        f"Stopping {device_key}"
+                    )
+
+                    threads[device_key][
+                        "stop_event"
+                    ].set()
+
+                    threads[device_key][
+                        "executor"
+                    ].shutdown(wait=False)
+
+                    del threads[device_key]
+
+                    if device_key in config_hashes:
+                        del config_hashes[device_key]
+
+            time.sleep(10)
+
+        except Exception as e:
+
+            logging.error(
+                f"Main poll loop error: {e}"
             )
 
             time.sleep(5)
-
-            continue
-
-        new_map = {}
-
-        # ================= BUILD HASH MAP =================
-        for d in devices:
-
-            device_name = d["device_name"]
-
-            new_map[device_name] = {
-                "config": d,
-                "hash": json.dumps(
-                    d,
-                    sort_keys=True
-                )
-            }
-
-        # ================= START NEW =================
-        for device_name, item in new_map.items():
-
-            device = item["config"]
-            config_hash = item["hash"]
-
-            if device_name not in threads:
-
-                logging.info(
-                    f"Starting {device_name}"
-                )
-
-                executor = ThreadPoolExecutor(
-                    max_workers=1
-                )
-
-                stop_event = Event()
-
-                executor.submit(
-                    poll_device,
-                    device,
-                    stop_event
-                )
-
-                threads[device_name] = {
-                    "executor": executor,
-                    "stop_event": stop_event
-                }
-
-                config_hashes[device_name] = config_hash
-
-        # ================= CONFIG CHANGE =================
-        for device_name, item in new_map.items():
-
-            if device_name not in threads:
-                continue
-
-            new_hash = item["hash"]
-
-            if config_hashes.get(device_name) != new_hash:
-
-                logging.info(
-                    f"{device_name} config changed "
-                    f"→ restarting"
-                )
-
-                threads[device_name][
-                    "stop_event"
-                ].set()
-
-                threads[device_name][
-                    "executor"
-                ].shutdown(wait=False)
-
-                executor = ThreadPoolExecutor(
-                    max_workers=1
-                )
-
-                stop_event = Event()
-
-                executor.submit(
-                    poll_device,
-                    item["config"],
-                    stop_event
-                )
-
-                threads[device_name] = {
-                    "executor": executor,
-                    "stop_event": stop_event
-                }
-
-                config_hashes[device_name] = new_hash
-
-        # ================= REMOVE OLD =================
-        for device_name in list(threads.keys()):
-
-            if device_name not in new_map:
-
-                logging.info(
-                    f"Stopping {device_name}"
-                )
-
-                threads[device_name][
-                    "stop_event"
-                ].set()
-
-                threads[device_name][
-                    "executor"
-                ].shutdown(wait=False)
-
-                del threads[device_name]
-
-                if device_name in config_hashes:
-                    del config_hashes[device_name]
-
-        time.sleep(10)
 
 # =========================
 # ENTRY

@@ -18,6 +18,10 @@ load_dotenv()
 BASE_URL = os.getenv(
     "VITE_API_URL"
 )
+if not BASE_URL:
+    raise ValueError(
+        "VITE_API_URL missing in .env"
+    )
 
 API_URL = f"{BASE_URL}/api/live-data/batch"
 
@@ -25,9 +29,19 @@ BATCH_SIZE = 50
 
 SEND_INTERVAL = 2
 
+adapter = requests.adapters.HTTPAdapter(
+    pool_connections=10,
+    pool_maxsize=20,
+    max_retries=3
+)
+
 session = requests.Session()
 
+session.mount("http://", adapter)
+session.mount("https://", adapter)
+
 def log_queue_size():
+    conn = None
 
     try:
 
@@ -42,17 +56,17 @@ def log_queue_size():
 
         count = cursor.fetchone()[0]
 
-        conn.close()
 
         logging.info(
             f"Queue size: {count}"
         )
 
     except Exception as e:
+        logging.error(f"Queue monitor error: {e}")
 
-        logging.error(
-            f"Queue monitor error: {e}"
-        )
+    finally:
+        if conn:
+            conn.close()
 
 # =========================
 # QUEUE WORKER
@@ -78,15 +92,10 @@ def queue_worker(running_callback):
 
                 continue
 
-            payloads = []
-
-            for row in rows:
-
-                payloads.append(
-                    json.loads(
-                        row["payload"]
-                    )
-                )
+            payloads = [
+                json.loads(row["payload"])
+                for row in rows
+            ]
 
             res = session.post(
                 API_URL,
@@ -131,11 +140,8 @@ def queue_worker(running_callback):
                         "Not ACKed"
                     )
 
-        except Exception as e:
-
-            logging.error(
-                f"Queue worker error: {e}"
-            )
+        except requests.RequestException as e:
+            logging.error(f"Queue worker error: {e}")
 
             # ================= UPDATE RETRY =================
             try:

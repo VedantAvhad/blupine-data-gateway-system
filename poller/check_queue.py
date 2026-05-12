@@ -1,28 +1,32 @@
 import sqlite3
 
 conn = sqlite3.connect("queue.db")
+conn.row_factory = sqlite3.Row
 
-cursor = conn.cursor()
+try:
 
-cursor.execute("""
-    SELECT COUNT(*)
-    FROM telemetry_queue
-""")
+    cursor = conn.cursor()
 
-count = cursor.fetchone()[0]
+    cursor.execute("""
+        SELECT COUNT(*)
+        FROM telemetry_queue
+    """)
 
-print(f"\nPending Queue Rows: {count}\n")
+    count = cursor.fetchone()[0]
 
-cursor.execute("""
-    SELECT *
-    FROM telemetry_queue
-    ORDER BY created_at ASC
-    LIMIT 5
-""")
+    print(f"\nPending Queue Rows: {count}\n")
 
-rows = cursor.fetchall()
+    cursor.execute("""
+        SELECT *
+        FROM telemetry_queue
+        ORDER BY created_at ASC
+        LIMIT 5
+    """)
 
-for row in rows:
-    print(row)
+    rows = cursor.fetchall()
 
-conn.close()
+    for row in rows:
+        print(dict(row))
+
+finally:
+    conn.close()
