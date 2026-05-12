@@ -138,11 +138,15 @@ setInterval(async () => {
 
 // ================= MIDDLEWARES =================
 app.use(cors());
-app.use(express.json());
+app.use(express.json({limit: "5mb"}));
 
 // ================= HEALTH =================
 app.get("/", (req, res) => {
-  res.send("🚀 API running...");
+  res.json({
+    success: true,
+    status: "ONLINE",
+    timestamp: new Date()
+  });
 });
 
 // ================= ROUTES =================
@@ -168,9 +172,10 @@ app.use("/api/upload", uploadRoutes);
 
 // ================= GLOBAL ERROR HANDLER =================
 app.use((err, req, res, next) => {
-  console.error("❌ Server Error:", err.message);
+  console.error("❌ Server Error:", err);
   res.status(500).json({
-    message: err.message || "Internal Server Error",
+    success: false,
+    message: process.env.NODE_ENV === "production"? "Internal Server Error" : err.message
   });
 });
 
@@ -197,8 +202,13 @@ io.on("connection", (socket) => {
 
 // ================= START =================
 const PORT = process.env.PORT || 5000;
+let shuttingDown = false;
 
 const gracefulShutdown = async () => {
+
+  if (shuttingDown) return;
+
+  shuttingDown = true;
 
   console.log("🛑 Graceful shutdown...");
 
@@ -232,6 +242,30 @@ process.on(
 process.on(
   "SIGTERM",
   gracefulShutdown
+);
+
+process.on(
+  "unhandledRejection",
+  (reason) => {
+
+    console.error(
+      "Unhandled Rejection:",
+      reason
+    );
+
+  }
+);
+
+process.on(
+  "uncaughtException",
+  (err) => {
+
+    console.error(
+      "Uncaught Exception:",
+      err
+    );
+
+  }
 );
 
 server.listen(PORT, () => {

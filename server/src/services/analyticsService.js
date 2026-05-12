@@ -1,26 +1,29 @@
 import pool from "../config/db.js";
 
-// ================= MINUTE DATA (FAST QUERY) =================
-export const getAvgPerMinute = async (deviceId, tag, from, to) => {
-  let result;
+// ================= MINUTE DATA =================
+export const getAvgPerMinute = async (
+  deviceId,
+  tag,
+  from,
+  to
+) => {
   try {
-    result = await pool.query(
+    const result = await pool.query(
       `
-      SELECT 
-        created_at as time,
-        value as avg_value
+      SELECT
+        created_at AS time,
+        value AS avg_value
       FROM device_values
-    WHERE device_id = $1
-      AND tag = $2
-      AND created_at BETWEEN $3 AND $4
-    ORDER BY created_at
-    `,
-    [deviceId, tag, from, to]
-  );
+      WHERE device_id = $1
+        AND tag = $2
+        AND created_at BETWEEN $3 AND $4
+      ORDER BY created_at
+      `,
+      [deviceId, tag, from, to]
+    );
+    return result.rows;
   } catch (err) {
-    console.error("❌ DB Error:", err.message);
+    console.error("Analytics DB Error:",err.message);
     throw err;
   }
-
-  return result.rows;
 };

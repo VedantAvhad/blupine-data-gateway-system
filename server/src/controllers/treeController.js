@@ -11,6 +11,7 @@ export const getTree = async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Get Tree Error:", err.message);
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

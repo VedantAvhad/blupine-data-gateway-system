@@ -26,6 +26,7 @@ export const registerUser = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Register Error:", err.message);
     return res.status(400).json({
       success: false,
       error: err.message
@@ -48,6 +49,7 @@ export const loginUser = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Login Error:", err.message);
     return res.status(401).json({
       success: false,
       error: err.message
@@ -69,6 +71,7 @@ export const getUser = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Get User Error:", err.message); 
     return res.status(500).json({
       success: false,
       error: "Failed to fetch user"
@@ -90,6 +93,7 @@ export const getAllUsers = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Get All Users Error:", err.message);
     return res.status(500).json({
       success: false,
       error: err.message
@@ -118,9 +122,10 @@ export const getUserById = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Get User By ID Error:", err.message);
     return res.status(500).json({
       success: false,
-      error: err.message
+      error: "Failed to fetch user"
     });
   }
 };
@@ -132,6 +137,12 @@ export const getUserById = async (req, res) => {
 export const updateUser = async (req, res) => {
   try {
     const targetUserId = Number(req.params.id);
+    if (isNaN(targetUserId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user id"
+      });
+    }
     const currentUser = req.user;
 
     // 🚫 prevent self-edit
@@ -188,6 +199,12 @@ export const updateUser = async (req, res) => {
 export const deleteUser = async (req, res) => {
   try {
     const targetUserId = Number(req.params.id);
+    if (isNaN(targetUserId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user id"
+      });
+    }
     const currentUser = req.user;
 
     // 🚫 prevent self-delete
@@ -248,9 +265,10 @@ export const verifyUserForReset = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Verify User for Reset Error:", err.message);
     return res.status(400).json({
       success: false,
-      error: err.message
+      error: "Failed to verify user for password reset"
     });
   }
 };
@@ -272,9 +290,10 @@ export const resetPassword = async (req, res) => {
     });
 
   } catch (err) {
+    console.error("Reset Password Error:", err.message);
     return res.status(400).json({
       success: false,
-      error: err.message
+      error: "Failed to reset password"
     });
   }
 };

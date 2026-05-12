@@ -22,6 +22,15 @@ export const getAvgPerMinute = async (req, res) => {
         message: "Invalid deviceId"
       });
     }
+    if (
+      isNaN(fromTime.getTime()) ||
+      isNaN(toTime.getTime())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date format"
+      });
+    }
 
     const data = await service.getAvgPerMinute(
       deviceId,

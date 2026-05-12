@@ -13,6 +13,13 @@ router.post("/heartbeat", async (req, res) => {
       lastError
     } = req.body;
 
+    if (!pollerName) {
+        return res.status(400).json({
+            success: false,
+            message: "pollerName required"
+        });
+    }
+
     await pool.query(
 
       `

@@ -5,11 +5,11 @@ export const uploadRegisters = async (req, res) => {
     const { modelId } = req.body;
 
     if (!req.file) {
-      return res.status(400).json({ message: "File required" });
+      return res.status(400).json({ success: false, message: "File required" });
     }
 
     if (!modelId) {
-      return res.status(400).json({ message: "modelId required" });
+      return res.status(400).json({ success: false, message: "modelId required" });
     }
 
     const result = await service.processExcel(
@@ -20,6 +20,7 @@ export const uploadRegisters = async (req, res) => {
     res.json(result);
 
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Upload Registers Error:", err.message);
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

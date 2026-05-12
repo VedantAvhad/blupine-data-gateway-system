@@ -248,8 +248,12 @@ export const initDeviceValuesTable = async () => {
     ON device_values(event_id);
   `);
   await pool.query(`
-  CREATE INDEX IF NOT EXISTS idx_raw_tag_time
-  ON device_values(tag, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_raw_tag_time
+    ON device_values(tag, created_at DESC);
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_raw_created
+    ON device_values(created_at DESC);
   `);
     console.log("✅ device_values ready");
 };
@@ -424,7 +428,8 @@ export const initAlarmHistoryTable = async () => {
 
       message TEXT,
 
-      status TEXT DEFAULT 'ACTIVE',
+      status TEXT DEFAULT 'ACTIVE'
+      CHECK (status IN ('ACTIVE', 'CLEARED')),
 
       acknowledged BOOLEAN DEFAULT FALSE,
 
@@ -495,10 +500,10 @@ export const initActiveAlarmsTable = async () => {
 };
 
 export const initAllTables = async () => {
-  const client = await pool.connect();
+  // const client = await pool.connect();
 
   try {
-    await client.query("BEGIN");
+    // await client.query("BEGIN");
 
     await enableUUID();
 
@@ -525,12 +530,12 @@ export const initAllTables = async () => {
     await initAlarmRulesTable();
     await initAlarmHistoryTable();
     await initActiveAlarmsTable();
-    await client.query("COMMIT");
+    // await client.query("COMMIT");
     console.log("✅ All tables initialized successfully");
   } catch (err) {
-    await client.query("ROLLBACK");
+    // await client.query("ROLLBACK");
     console.error("❌ Error initializing tables:", err.message);
   } finally {
-    client.release();
+    // client.release();
   }
 };

@@ -1,9 +1,10 @@
-import * as service from "../Services/deviceConfigService.js";
+import * as service from "../services/deviceConfigService.js";
 
 const validTypes = ["U16", "S16", "U32", "S32"];
 
 // Common error handler
 const handleError = (res, err) => {
+  console.error(err.message);
   if (err.code === "23505") {
     return res.status(400).json({ error: "Duplicate entry" });
   }
@@ -162,7 +163,7 @@ export const createRegister = async (req, res) => {
       multiplier
     } = req.body;
 
-    if (!modelId  || !address || !functionCode || !type) {
+    if (!modelId  || address === undefined || !functionCode || !type) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
@@ -198,7 +199,7 @@ export const updateRegister = async (req, res) => {
       type
     } = req.body;
 
-    if (!address || !functionCode || !type) {
+    if (address === undefined || !functionCode || !type) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 

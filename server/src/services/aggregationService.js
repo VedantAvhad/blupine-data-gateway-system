@@ -4,6 +4,9 @@ import pool from "../config/db.js";
 export const runDailyAggregation = async () => {
   try {
     await pool.query(`
+      SET LOCAL statement_timeout = '5min'
+    `);
+    await pool.query(`
       INSERT INTO device_values_day (
         device_id,
         tag,

@@ -1,61 +1,72 @@
 import * as service from "../services/modelService.js";
 
+const success = (res, message, data) =>
+  res.json({ success: true, message, data });
+
+const fail = (res, code, message) =>
+  res.status(code).json({ success: false, message });
+
+// ================= CREATE =================
 export const createModel = async (req, res) => {
   try {
-    const { name, makeId } = req.body;
 
-    if (!name || !makeId) {
-      return res.status(400).json({ message: "Name and makeId required" });
-    }
-
-    const data = await service.createModel(name.trim(), makeId);
-
-    res.status(201).json({ message: "Model created", data });
-
+    let { name, makeId } = req.body;
+    name = name?.trim();
+    if (!name || !makeId)
+      return fail(res, 400, "Name and makeId required");
+    const data = await service.createModel(name, makeId);
+    return success(res, "Model created", data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Create Model Error:", err.message);
+    return fail(res, 500, "Internal server error");
   }
 };
 
+// ================= GET =================
 export const getModels = async (req, res) => {
   try {
+    if (isNaN(Number(req.params.makeId)))
+      return fail(res, 400, "Invalid make id");
     const data = await service.getModels(req.params.makeId);
-    res.json({ success: true, data });
+    return success(res, "Models fetched", data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Get Models Error:", err.message);
+    return fail(res, 500, "Internal server error");
   }
 };
 
+// ================= UPDATE =================
 export const updateModel = async (req, res) => {
   try {
-    const { name, makeId } = req.body;
-
-    if (!name || !makeId) {
-      return res.status(400).json({ message: "Name and makeId required" });
-    }
-
+    if (isNaN(Number(req.params.id)))
+      return fail(res, 400, "Invalid model id");
+    let { name, makeId } = req.body;
+    name = name?.trim();
+    if (!name || !makeId)
+      return fail(res, 400, "Name and makeId required");
     const data = await service.updateModel(
       req.params.id,
-      name.trim(),
+      name,
       makeId
     );
-
-    if (!data) {
-      return res.status(404).json({ message: "Model not found" });
-    }
-
-    res.json({ message: "Model updated", data });
-
+    if (!data)
+      return fail(res, 404, "Model not found");
+    return success(res, "Model updated", data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Update Model Error:", err.message);
+    return fail(res, 500, "Internal server error");
   }
 };
 
+// ================= DELETE =================
 export const deleteModel = async (req, res) => {
   try {
+    if (isNaN(Number(req.params.id)))
+      return fail(res, 400, "Invalid model id");
     const data = await service.deleteModel(req.params.id);
-    res.json(data);
+    return success(res, "Model deleted", data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Delete Model Error:", err.message);
+    return fail(res, 500, "Internal server error");
   }
 };

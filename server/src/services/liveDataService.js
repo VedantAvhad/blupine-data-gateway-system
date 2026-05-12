@@ -62,7 +62,8 @@ const sanitizeData = (data) => {
     let { value, unit } = entry;
 
     if (value === null || value === undefined) continue;
-    if (isNaN(value)) continue;
+    // if (isNaN(value)) continue;
+    if (isNaN(Number(value))) continue;
 
     cleaned[tag] = {
       value: Number(value),
@@ -76,16 +77,16 @@ const sanitizeData = (data) => {
 // =========================
 // HEALTH
 // =========================
-const getHealthStatus = (lastSeen) => {
-  if (!lastSeen) return "OFFLINE";
+// const getHealthStatus = (lastSeen) => {
+//   if (!lastSeen) return "OFFLINE";
 
-  const diff = Date.now() - new Date(lastSeen).getTime();
+//   const diff = Date.now() - new Date(lastSeen).getTime();
 
-  if (diff > 15000) return "OFFLINE";
-  if (diff > 5000) return "STALE";
+//   if (diff > 15000) return "OFFLINE";
+//   if (diff > 5000) return "STALE";
 
-  return "ONLINE";
-};
+//   return "ONLINE";
+// };
 
 
 // =========================
@@ -98,6 +99,11 @@ export const ingestLiveData = async (
     io,
     timestamp = null
   ) => {
+    if (
+  timestamp && isNaN(new Date(timestamp).getTime())) {
+    throw new Error("Invalid timestamp");
+  }
+  const eventTime = timestamp || new Date().toISOString();
   // 1. VALIDATION
   if (!deviceName || !data || typeof data !== "object") {
     throw new Error("Invalid payload");
@@ -168,7 +174,7 @@ export const ingestLiveData = async (
     if (typeof value !== "number") continue;
 
     latestValues.push(`($${i++}, $${i++}, $${i++}, $${i++}, $${i++})`);
-    latestParams.push(deviceId, tag, value, unit, timestamp || new Date().toISOString());
+    latestParams.push(deviceId, tag, value, unit, eventTime);
   }
 
   if (latestValues.length > 0) {
@@ -196,16 +202,7 @@ export const ingestLiveData = async (
   const now = Date.now();
   const lastEmit = lastEmitMap.get(deviceId) || 0;
 
-  let lastSeen = null;
-  try {
-    const res = await dbQuery(
-      "SELECT last_seen FROM devices WHERE id=$1",
-      [deviceId]
-    );
-    lastSeen = res.rows[0]?.last_seen;
-  } catch {}
-
-  const health = getHealthStatus(lastSeen);
+  const health = "ONLINE";
 
   if (io && now - lastEmit > EMIT_INTERVAL) {
     io.emit("live-data", {
@@ -238,7 +235,7 @@ export const ingestLiveData = async (
     if (typeof value !== "number") continue;
 
     historyValues.push(`($${j++}, $${j++}, $${j++}, $${j++}, $${j++}, $${j++})`);
-    historyParams.push(eventId, deviceId, tag, value, unit, timestamp || new Date().toISOString());
+    historyParams.push(eventId, deviceId, tag, value, unit, eventTime);
   }
 
   if (historyValues.length > 0) {
