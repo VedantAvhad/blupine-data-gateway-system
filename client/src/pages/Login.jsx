@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../components/auth/AuthProvider";
+import { Link } from "react-router-dom";
 import "./login.css";
 
 export const Login = () => {
@@ -78,7 +79,7 @@ export const Login = () => {
           </button>
 
           <p className="login-footer">
-            Don’t have an account? <a href="/register">Register</a>
+            Don’t have an account? <Link to="/register">Register</Link>
           </p>
 
           {message && (

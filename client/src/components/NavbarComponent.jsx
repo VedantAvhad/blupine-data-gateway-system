@@ -6,10 +6,18 @@ import { useAuth } from "../components/auth/AuthProvider";
 import "./Navbar.css";
 
 export const AppNavbar = () => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, logoutUser } = useAuth();
   const navigate = useNavigate();
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <nav className="navbar navbar-expand-lg navbar-dark bg-dark navbar-custom">
+        <div className="container">
+          <span className="navbar-brand">Loading...</span>
+        </div>
+      </nav>
+    );
+  }
 
   const username = user?.username || "Guest";
   const firstLetter = username.charAt(0).toUpperCase();
@@ -20,11 +28,11 @@ export const AppNavbar = () => {
   };
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
-      <div className="container">
+    <nav className="navbar navbar-expand-lg navbar-dark bg-dark navbar-custom">
+      <div className="container navbar-content">
 
         {/* BRAND */}
-        <Link className="navbar-brand" to="/">
+        <Link className="navbar-brand fw-semibold" to="/">
           Data Gateway
         </Link>
 
@@ -34,68 +42,117 @@ export const AppNavbar = () => {
           type="button"
           data-bs-toggle="collapse"
           data-bs-target="#navbarNav"
+          aria-controls="navbarNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
         >
           <span className="navbar-toggler-icon"></span>
         </button>
 
+        {/* NAVBAR CONTENT */}
         <div className="collapse navbar-collapse" id="navbarNav">
 
           {/* LEFT LINKS */}
           <ul className="navbar-nav me-auto">
 
             <li className="nav-item">
-              <NavLink className="nav-link" to="/">
+              <NavLink
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active fw-semibold" : ""}`
+                }
+                to="/"
+              >
                 Home
               </NavLink>
             </li>
 
             {user && (
-              <li className="nav-item">
-                <NavLink className="nav-link" to="/config">
-                  Config
-                </NavLink>
-              </li>
-            )}
+              <>
+                <li className="nav-item">
+                  <NavLink
+                    className={({ isActive }) =>
+                      `nav-link ${isActive ? "active fw-semibold" : ""}`
+                    }
+                    to="/config"
+                  >
+                    Config
+                  </NavLink>
+                </li>
 
+                <li className="nav-item">
+                  <NavLink
+                    className={({ isActive }) =>
+                      `nav-link ${isActive ? "active fw-semibold" : ""}`
+                    }
+                    to="/live"
+                  >
+                    Live
+                  </NavLink>
+                </li>
+
+                <li className="nav-item">
+                  <NavLink
+                    className={({ isActive }) =>
+                      `nav-link ${isActive ? "active fw-semibold" : ""}`
+                    }
+                    to="/events"
+                  >
+                    Events
+                  </NavLink>
+                </li>
+              </>
+            )}
           </ul>
 
           {/* RIGHT SIDE */}
           <div className="d-flex align-items-center gap-3">
 
-            {/* NOT LOGGED IN → ONLY LOGIN */}
+            {/* LOGIN */}
             {!user && (
-              <Link to="/login" className="btn btn-outline-light btn-sm">
+              <Link
+                to="/login"
+                className="btn btn-outline-light btn-sm"
+              >
                 Login
               </Link>
             )}
 
-            {/* LOGGED IN */}
+            {/* USER DROPDOWN */}
             {user && (
               <div className="dropdown">
+
                 <button
-                  className="btn btn-secondary dropdown-toggle rounded-circle"
+                  className="btn dropdown-toggle navbar-profile-circle"
                   type="button"
                   data-bs-toggle="dropdown"
+                  aria-expanded="false"
                 >
                   {firstLetter}
                 </button>
 
                 <ul className="dropdown-menu dropdown-menu-end">
 
-                  <li className="dropdown-item-text">
+                  <li className="dropdown-item-text small">
                     Signed in as <strong>{username}</strong>
                   </li>
 
-                  <li><hr className="dropdown-divider" /></li>
-                  {user?.role === "ADMIN" && (
-                    <Link className="dropdown-item" to="/admin">
-                      Admin Dashboard
-                    </Link>
+                  <li>
+                    <hr className="dropdown-divider" />
+                  </li>
+
+                  {user.role === "ADMIN" && (
+                    <li>
+                      <Link className="dropdown-item" to="/admin">
+                        Admin Dashboard
+                      </Link>
+                    </li>
                   )}
 
-                  <Link className="dropdown-item" to="/profile">
-                    Profile
-                  </Link>
+                  <li>
+                    <Link className="dropdown-item" to="/profile">
+                      Profile
+                    </Link>
+                  </li>
 
                   <li>
                     <Link className="dropdown-item" to="/">
@@ -109,10 +166,27 @@ export const AppNavbar = () => {
                     </Link>
                   </li>
 
-                  <li><hr className="dropdown-divider" /></li>
+                  <li>
+                    <Link className="dropdown-item" to="/live">
+                      Live
+                    </Link>
+                  </li>
 
                   <li>
-                    <button className="dropdown-item" onClick={handleLogout}>
+                    <Link className="dropdown-item" to="/events">
+                      Events
+                    </Link>
+                  </li>
+
+                  <li>
+                    <hr className="dropdown-divider" />
+                  </li>
+
+                  <li>
+                    <button
+                      className="dropdown-item text-danger"
+                      onClick={handleLogout}
+                    >
                       Logout
                     </button>
                   </li>

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Form, Button } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../components/auth/AuthProvider";
+import { Link } from "react-router-dom";
 import "./register.css";
 
 export const Register = () => {
@@ -36,8 +37,8 @@ export const Register = () => {
 
     try {
       await registerUser(
-        formData.username,
-        formData.email,
+        formData.username.trim(),
+        formData.email.trim(),
         formData.password,
         formData.dob
       );
@@ -113,7 +114,7 @@ export const Register = () => {
           <Button type="submit">Register</Button>
 
           <div className="mt-2">
-            Already have an account? <a href="/login">Login</a>
+            Already have an account? <Link to="/login">Login</Link>
           </div>
 
           {message && <p className="mt-2">{message}</p>}

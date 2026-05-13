@@ -39,7 +39,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
 
   useEffect(() => {
     fetchTree();
-  }, []);
+  }, [token]);
 
   // ================= DELETE =================
   const handleDelete = async (url, msg) => {
@@ -78,8 +78,12 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
         </p>
 
         <button
+          type="button"
           className="btn btn-primary"
-          onClick={() => onSelect({ type: "plant" })}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect({ type: "plant" });
+          }}
         >
           + Add Plant
         </button>
@@ -94,8 +98,12 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
       {isConfig && (
       <div className="mb-2">
         <button
+          type="button"
           className="btn btn-sm btn-primary"
-          onClick={() => onSelect({ type: "plant" })}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect({ type: "plant" });
+          }}
         >
           + Plant
         </button>
@@ -106,7 +114,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
         <div key={plant.id}>
 
           {/* ================= PLANT ================= */}
-          <div className="tree-node">
+          <div className={`tree-node ${active === `plant-${plant.id}`? "active-node": ""}`}>
             <div
               className={`tree-label ${active === `plant-${plant.id}` ? "active" : ""}`}
               onClick={() => {
@@ -123,31 +131,37 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
             {isConfig && (
             <div className="d-flex gap-1">
               <button
+                type="button"
                 className="tree-add-btn"
-                onClick={() =>
-                  onSelect({ type: "assign_deviceType", plantId: plant.id })
-                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect({ type: "assign_deviceType", plantId: plant.id });
+                }}
               >
                 +
               </button>
 
               <button
+                type="button"
                 className="tree-edit-btn"
-                onClick={() =>
-                  onSelect({ type: "edit_plant", data: plant })
-                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect({ type: "edit_plant", data: plant });
+                }}
               >
                 ✏️
               </button>
 
               <button
+                type="button"
                 className="tree-delete-btn"
-                onClick={() =>
+                onClick={(e) => {
+                  e.stopPropagation();
                   handleDelete(
                     `${API}/api/plants/${plant.id}`,
                     "Delete this plant?"
                   )
-                }
+                }}
               >
                 🗑
               </button>
@@ -160,7 +174,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
             plant.devices?.map((d) => (
               <div key={d.id} className="tree-child">
 
-                <div className="tree-node">
+                <div className={`tree-node ${active === `device-${d.id}`? "active-node": ""}`}>
                   <span
                     className={`tree-label ${active === `device-${d.id}` ? "active" : ""}`}
                     onClick={() => {
@@ -184,7 +198,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
             plant.deviceTypes?.map((dt) => (
               <div key={dt.id} className="tree-child">
 
-                <div className="tree-node">
+                <div className={`tree-node ${active === `dt-${dt.id}`? "active-node": ""}`}>
                   <div
                     className={`tree-label ${active === `dt-${dt.id}` ? "active" : ""}`}
                     onClick={() => {
@@ -198,31 +212,37 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
 
                   <div className="d-flex gap-1">
                     <button
+                      type="button"
                       className="tree-add-btn"
-                      onClick={() =>
-                        onSelect({ type: "make", parentId: dt.id })
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelect({ type: "make", parentId: dt.id });
+                      }}
                     >
                       +
                     </button>
 
                     <button
+                      type="button"
                       className="tree-edit-btn"
-                      onClick={() =>
-                        onSelect({ type: "edit_deviceType", data: dt })
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelect({ type: "edit_deviceType", data: dt });
+                      }}
                     >
                       ✏️
                     </button>
 
                     <button
+                      type="button"
                       className="tree-delete-btn"
-                      onClick={() =>
+                      onClick={(e) => {
+                        e.stopPropagation();
                         handleDelete(
                           `${API}/api/config/device-types/${dt.id}`,
                           "Delete this device type?"
-                        )
-                      }
+                        );
+                      }}
                     >
                       🗑
                     </button>
@@ -234,7 +254,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                   dt.makes?.map((m) => (
                     <div key={m.id} className="tree-child">
 
-                      <div className="tree-node">
+                      <div className={`tree-node ${active === `make-${m.id}`? "active-node": ""}`}>
                         <div
                           className={`tree-label ${active === `make-${m.id}` ? "active" : ""}`}
                           onClick={() => {
@@ -248,31 +268,37 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
 
                         <div className="d-flex gap-1">
                           <button
+                            type="button"
                             className="tree-add-btn"
-                            onClick={() =>
-                              onSelect({ type: "model", parentId: m.id })
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelect({ type: "model", parentId: m.id });
+                            }}
                           >
                             +
                           </button>
 
                           <button
+                            type="button"
                             className="tree-edit-btn"
-                            onClick={() =>
-                              onSelect({ type: "edit_make", data: m })
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelect({ type: "edit_make", data: m });
+                            }}
                           >
                             ✏️
                           </button>
 
                           <button
+                            type="button"
                             className="tree-delete-btn"
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               handleDelete(
                                 `${API}/api/config/makes/${m.id}`,
                                 "Delete this make?"
                               )
-                            }
+                            }}
                           >
                             🗑
                           </button>
@@ -284,7 +310,7 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                         m.models?.map((mo) => (
                           <div key={mo.id} className="tree-child">
 
-                            <div className="tree-node">
+                            <div className={`tree-node ${active === `model-${mo.id}`? "active-node": ""}`}>
                               <div
                                 className={`tree-label ${active === `model-${mo.id}` ? "active" : ""}`}
                                 onClick={() => {
@@ -299,39 +325,45 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                               <div className="d-flex gap-1">
                                 {/* ➕ ADD DEVICE */}
                                 <button
+                                  type="button"
                                   className="tree-add-btn"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     onSelect({
                                       type: "device",
                                       parentId: mo.id,
                                       plantId: plant.id,
                                     })
-                                  }
+                                  }}
                                 >
                                   +
                                 </button>
 
                                 {/* ➕ ADD REGISTER (🔥 ADD THIS) */}
                                 <button
+                                  type="button"
                                   className="tree-add-btn"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     onSelect({
                                       type: "register",
                                       parentId: mo.id, // modelId
                                     })
-                                  }
+                                  }}
                                   title="Add Register"
                                 >
                                   ⚡
                                 </button>
                                 <button
+                                  type="button"
                                   className="tree-upload-btn"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     onSelect({
                                       type: "bulk_register",
                                       modelId: mo.id,
                                     })
-                                  }
+                                  }}
                                   title="Bulk Upload Registers"
                                 >
                                   ⬆️
@@ -339,26 +371,30 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
 
                                 {/* EDIT */}
                                 <button
+                                  type="button"
                                   className="tree-edit-btn"
-                                  onClick={() =>
+                                  onClick={(e) =>{
+                                    e.stopPropagation();
                                     onSelect({
                                       type: "edit_model",
                                       data: mo,
                                     })
-                                  }
+                                  }}
                                 >
                                   ✏️
                                 </button>
 
                                 {/* DELETE */}
                                 <button
+                                  type="button"
                                   className="tree-delete-btn"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     handleDelete(
                                       `${API}/api/models/${mo.id}`,
                                       "Delete this model?"
                                     )
-                                  }
+                                  }}
                                 >
                                   🗑
                                 </button>
@@ -370,9 +406,9 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                               mo.devices?.map((d) => (
                                 <div key={d.id} className="tree-child">
 
-                                  <div className="tree-node">
+                                  <div className={`tree-node ${active === `device-${d.id}`? "active-node": ""}`}>
                                     <span
-                                      className="tree-label"
+                                      className={`tree-label ${active === `device-${d.id}` ? "active" : ""}`}
                                       onClick={() =>{
                                         setActive(`device-${d.id}`);
                                         toggle(`device-${d.id}`);
@@ -389,25 +425,29 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                                     {isConfig && (
                                     <div className="d-flex gap-1">
                                       <button
+                                        type="button"
                                         className="tree-edit-btn"
-                                        onClick={() =>
+                                        onClick={(e) =>{
+                                          e.stopPropagation();
                                           onSelect({
                                             type: "edit_device",
                                             data: d,
                                           })
-                                        }
+                                        }}
                                       >
                                         ✏️
                                       </button>
 
                                       <button
+                                        type="button"
                                         className="tree-delete-btn"
-                                        onClick={() =>
+                                        onClick={(e) => {
+                                          e.stopPropagation();
                                           handleDelete(
                                             `${API}/api/devices/${d.id}`,
                                             "Delete this device?"
                                           )
-                                        }
+                                        }}
                                       >
                                         🗑
                                       </button>
@@ -420,41 +460,48 @@ const ConfigTree = ({ onSelect, mode = "config" }) => {
                                     d.registers?.map((r) => (
                                       <div
                                         key={r.id}
-                                        className="tree-child tree-node tree-leaf"
+                                        className={`tree-child tree-node tree-leaf ${active === `register-${r.id}`? "active-node": ""}`}
                                       >
                                         <span
-                                          className="tree-label"
-                                          onClick={() =>
+                                          className={`tree-label ${active === `register-${r.id}` ? "active" : ""}`}
+                                          onClick={() => {
+                                            setActive(`register-${r.id}`);
+
                                             onSelect({
                                               type: "register_view",
                                               data: r,
-                                            })
-                                          }
+                                            });
+                                          }}
                                         >
                                           ⚡ {r.display_name || r.address}
                                         </span>
 
                                         <div className="d-flex gap-1">
                                           <button
+                                            type="button"
                                             className="tree-edit-btn"
-                                            onClick={() =>
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+
                                               onSelect({
                                                 type: "edit_register",
                                                 data: r,
-                                              })
-                                            }
+                                              });
+                                            }}
                                           >
                                             ✏️
                                           </button>
 
                                           <button
+                                            type="button"
                                             className="tree-delete-btn"
-                                            onClick={() =>
+                                            onClick={(e) => {
+                                              e.stopPropagation();
                                               handleDelete(
                                                 `${API}/api/config/registers/${r.id}`,
                                                 "Delete this register?"
-                                              )
-                                            }
+                                              );
+                                            }}
                                           >
                                             🗑
                                           </button>

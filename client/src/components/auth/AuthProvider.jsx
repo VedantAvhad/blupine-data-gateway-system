@@ -63,8 +63,6 @@ export const AuthProvider = ({ children }) => {
       throw new Error(data.message || "Something went wrong");
     }
 
-    if (!res.ok) throw new Error(data.message);
-
     localStorage.setItem("token", data.token);
 
     setToken(data.token);
@@ -87,15 +85,19 @@ export const AuthProvider = ({ children }) => {
     if (!res.ok) {
       throw new Error(data.message || "Something went wrong");
     }
-
-    if (!res.ok) throw new Error(data.message);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, loginUser, registerUser }}>
+    <AuthContext.Provider value={{ user, isLoading, loginUser, registerUser, logoutUser }}>
       {children}
     </AuthContext.Provider>
   );
+};
+
+const logoutUser = () => {
+  localStorage.removeItem("token");
+  setToken(null);
+  setUser(null);
 };
 
 export const useAuth = () => useContext(AuthContext);

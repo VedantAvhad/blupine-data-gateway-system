@@ -13,6 +13,7 @@ const ConfigPage = () => {
   // ================= REFRESH =================
   const refreshTree = () => {
     setRefreshKey((prev) => prev + 1);
+    setSelected(null);
     // setSelected(null); // reset right panel (optional but clean UX)
   };
 

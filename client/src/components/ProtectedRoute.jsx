@@ -4,7 +4,13 @@ import { useAuth } from "./auth/AuthProvider";
 const ProtectedRoute = ({ children }) => {
   const { user, isLoading } = useAuth();
 
-  if (isLoading) return null; // wait
+  if (isLoading) {
+    return (
+      <div className="text-center mt-5">
+        Loading...
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to="/login" replace />;

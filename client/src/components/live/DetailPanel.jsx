@@ -1,102 +1,189 @@
-import React, { useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 import AnalyticsChart from "../analytics/AnalyticsChart";
 
-// 🔥 Status color logic
+// ================= STATUS COLOR =================
 const getStatusColor = (status) => {
-  if (!status) return "gray";
-  if (typeof status !== "string") return "black";
 
-  if (status.toLowerCase().includes("fault")) return "red";
-  if (status.toLowerCase().includes("warn")) return "orange";
-  return "green";
+  if (!status) return "secondary";
+
+  const normalized = String(status)
+    .toLowerCase();
+
+  if (
+    normalized.includes("fault") ||
+    normalized.includes("error")
+  ) {
+    return "danger";
+  }
+
+  if (
+    normalized.includes("warn") ||
+    normalized.includes("alarm")
+  ) {
+    return "warning";
+  }
+
+  return "success";
 };
 
-const DetailPanel = ({ selected, liveData }) => {
-  // ================= EMPTY STATE =================
+const DetailPanel = ({
+  selected,
+  liveData,
+}) => {
+  const [selectedTag, setSelectedTag] = useState(null);
+  // ================= EMPTY =================
   if (!selected) {
     return (
-      <div className="text-muted">
-        <p>Select a device from tree or table</p>
+      <div className="card shadow-sm border-0 p-4 text-muted">
+        <p className="mb-0">
+          Select a device from tree or table
+        </p>
       </div>
     );
   }
-
   const deviceName = selected?.data?.name;
-  const deviceData = liveData[deviceName];
-  const [selectedTag, setSelectedTag] = useState(null);
-
+  const deviceData = liveData?.[deviceName];
+  // ================= RESET TAG =================
+  useEffect(() => {
+    setSelectedTag(null);
+  }, [deviceName]);
   // ================= NO DATA =================
   if (!deviceData) {
     return (
-      <div className="text-muted">
-        <p>No live data available for <b>{deviceName}</b></p>
+      <div className="card shadow-sm border-0 p-4 text-muted">
+        <p className="mb-0">
+          No live data available for{" "}
+          <strong>{deviceName}</strong>
+        </p>
       </div>
     );
   }
 
+  // ================= FILTER DISPLAY FIELDS =================
+  const displayEntries = useMemo(() => {
+    return Object.entries(deviceData)
+      .filter(([key]) => {
+        return ![
+          "_lastUpdate",
+          "health",
+        ].includes(key);
+      });
+  }, [deviceData]);
+
   return (
-    <div>
-      <h5>{deviceName} — Details</h5>
-
+    <div className="card shadow-sm border-0 p-3">
+      {/* ================= HEADER ================= */}
+      <div className="d-flex justify-content-between align-items-center mb-3">
+        <h5 className="mb-0">
+          {deviceName} — Details
+        </h5>
+        <span
+          className={`badge bg-${
+            getStatusColor(
+              deviceData.health
+            )
+          }`}
+        >
+          {deviceData.health || "ONLINE"}
+        </span>
+      </div>
       {/* ================= TABLE ================= */}
-      <table className="table table-bordered table-sm">
-        <thead>
-          <tr>
-            <th style={{ width: "40%" }}>Parameter</th>
-            <th style={{ width: "30%" }}>Value</th>
-            <th style={{ width: "30%" }}>Status</th>
-          </tr>
-        </thead>
+      <div className="table-responsive">
+        <table className="table table-hover table-bordered align-middle">
+          <thead className="table-light">
+            <tr>
+              <th style={{ width: "40%" }}>
+                Parameter
+              </th>
+              <th style={{ width: "30%" }}>
+                Value
+              </th>
+              <th style={{ width: "30%" }}>
+                Status
+              </th>
+            </tr>
+          </thead>
 
-        <tbody>
-          {Object.entries(deviceData).map(([key, value]) => {
-            const isStatus = key.toLowerCase().includes("status");
-
-            return (
-              <tr
-                key={key}
-                style={{
-                  cursor: "pointer",
-                  background: selectedTag === key ? "#eef5ff" : "transparent"
-                }}
-                onClick={() => setSelectedTag(key)}
-              >
-                <td>{key}</td> 
-
-                {/* VALUE */}
-                <td>
-                  {value ?? "-"}
-                </td>
-
-                {/* STATUS */}
-                <td>
-                  {isStatus ? (
-                    <span
-                      style={{
-                        color: getStatusColor(value),
-                        fontWeight: "bold",
-                      }}
-                    >
-                      {value || "OK"}
-                    </span>
-                  ) : (
-                    <span style={{ color: "green" }}>OK</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {/* ================= FUTURE PLACEHOLDER ================= */}
+          <tbody>
+            {displayEntries.map(
+              ([key, value]) => {
+                const isStatus =
+                  key
+                    .toLowerCase()
+                    .includes("status");
+                const isSelected =
+                  selectedTag === key;
+                return (
+                  <tr
+                    key={key}
+                    onClick={() =>
+                      setSelectedTag(key)
+                    }
+                    style={{
+                      cursor: "pointer",
+                      backgroundColor:
+                        isSelected
+                          ? "#eef5ff"
+                          : "transparent",
+                    }}
+                  >
+                    {/* PARAMETER */}
+                    <td>
+                      <strong>
+                        {key}
+                      </strong>
+                    </td>
+                    {/* VALUE */}
+                    <td>
+                      {value ?? "-"}
+                    </td>
+                    {/* STATUS */}
+                    <td>
+                      {isStatus ? (
+                        <span
+                          className={`fw-semibold text-${
+                            getStatusColor(
+                              value
+                            )
+                          }`}
+                        >
+                          {value || "OK"}
+                        </span>
+                      ) : (
+                        <span className="text-success fw-semibold">
+                          OK
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              }
+            )}
+          </tbody>
+        </table>
+      </div>
+      {/* ================= ANALYTICS ================= */}
       <div className="mt-4">
-        <h6>Trend</h6>
-
-        <AnalyticsChart
-          deviceId={selected.data.id}   // ✅ correct from tree
-          tag={selectedTag}            // ✅ dynamic
-        />
+        <h6 className="mb-3">
+          Trend Analysis
+        </h6>
+        {selectedTag ? (
+          <AnalyticsChart
+            deviceId={
+              selected?.data?.id
+            }
+            tag={selectedTag}
+          />
+        ) : (
+          <div className="text-muted small">
+            Select a parameter to view trend
+          </div>
+        )}
       </div>
     </div>
   );

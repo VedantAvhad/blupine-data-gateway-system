@@ -12,7 +12,11 @@ const EventsPage = () => {
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_API_URL);
+    const socket = io(import.meta.env.VITE_API_URL, {
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 2000
+    });
 
     socket.on("event", (incoming) => {
       console.log("EVENT:", incoming);

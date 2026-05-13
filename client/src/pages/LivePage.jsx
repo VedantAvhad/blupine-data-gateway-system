@@ -40,7 +40,7 @@ const LivePage = () => {
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [API]);
 
   // 🔥 CENTRALIZED STATUS ENGINE
   const getDeviceStatus = (deviceName) => {

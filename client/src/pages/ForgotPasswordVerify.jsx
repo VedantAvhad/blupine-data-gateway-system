@@ -48,10 +48,6 @@ export const ForgotPasswordVerify = () => {
         throw new Error(data.message || "Something went wrong");
         }
 
-      if (!res.ok) {
-        setMessage(data.message || "Verification failed");
-        return;
-      }
 
       navigate(`/forgot-password/reset/${data.userId}`);
     } catch (err) {
