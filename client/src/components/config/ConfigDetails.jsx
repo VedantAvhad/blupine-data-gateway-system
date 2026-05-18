@@ -111,6 +111,7 @@ const ConfigDetails = ({
         return (
           <ModelView
             selected={selected}
+            onSelect={onSelect}
           />
         );
 

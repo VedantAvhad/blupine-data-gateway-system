@@ -153,14 +153,14 @@ export const createRegister = async (data) => {
   const {
     modelId,
     address,
-    functionCode,
+    function_code,
     type,
     multiplier,
     unit,
-    displayName,
+    display_name,
     tag,
     category,
-    isBitwise,
+    is_bitwise,
     description
   } = data;
 
@@ -188,14 +188,14 @@ export const createRegister = async (data) => {
       [
         modelId,
         address,
-        functionCode,
+        function_code,
         type,
         multiplier || 1,
         unit || null,
-        displayName,
+        display_name,
         tag || null,
         category || null,
-        isBitwise || false,
+        is_bitwise || false,
         description || null
       ]
     );
@@ -225,14 +225,14 @@ export const updateRegister = async (id, data) => {
 
   const {
     address,
-    functionCode,
+    function_code,
     type,
     multiplier,
     unit,
-    displayName,
+    display_name,
     tag,
     category,
-    isBitwise,
+    is_bitwise,
     description
   } = data;
 
@@ -258,14 +258,14 @@ export const updateRegister = async (id, data) => {
       `,
       [
         address,
-        functionCode,
+        function_code,
         type,
         multiplier || 1,
         unit || null,
-        displayName,
+        display_name,
         tag || null,
         category || null,
-        isBitwise || false,
+        is_bitwise || false,
         description || null,
         id
       ]

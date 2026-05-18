@@ -158,12 +158,12 @@ export const createRegister = async (req, res) => {
     const {
       modelId,
       address,
-      functionCode,
+      function_code,
       type,
       multiplier
     } = req.body;
 
-    if (!modelId  || address === undefined || !functionCode || !type) {
+    if (!modelId  || address === undefined || !function_code || !type) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
@@ -195,11 +195,11 @@ export const updateRegister = async (req, res) => {
   try {
     const {
       address,
-      functionCode,
+      function_code,
       type
     } = req.body;
 
-    if (address === undefined || !functionCode || !type) {
+    if (address === undefined || !function_code || !type) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 

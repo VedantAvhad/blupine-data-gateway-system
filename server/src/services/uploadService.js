@@ -28,7 +28,7 @@ export const processExcel = async (
     const map = {
       item: headers.indexOf("item"),
       address: headers.indexOf("register address"),
-      functionCode: headers.indexOf("function code"),
+      function_code: headers.indexOf("function code"),
       type: headers.indexOf("data type"),
       factor: headers.indexOf("factor"),
       unit: headers.indexOf("unit"),
@@ -44,17 +44,17 @@ export const processExcel = async (
       const get = index => row.getCell(index + 1).value;
       const item = get(map.item);
       const address = get(map.address);
-      const functionCode = get(map.functionCode);
+      const function_code = get(map.function_code);
       const type = get(map.type);
       const factor = get(map.factor);
       const unit = get(map.unit);
       const note = get(map.note);
       if (
-        !item || address === undefined || !type || functionCode === undefined) {
+        !item || address === undefined || !type || function_code === undefined) {
         return;
       }
       const parsedAddress = Number(address);
-      const parsedFunction = Number(functionCode);
+      const parsedFunction = Number(function_code);
       if (
         isNaN(parsedAddress) ||
         isNaN(parsedFunction)

@@ -109,3 +109,7 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+table .register-row:hover td {
+  background-color: #f1f3f5 !important;
+}

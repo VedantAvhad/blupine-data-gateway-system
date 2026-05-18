@@ -43,7 +43,8 @@ export const getFullTree = async () => {
     models.forEach(m => {
       modelMap[m.id] = {
         ...m,
-        devices: []
+        devices: [],
+        registers: []
       };
     });
     devices.forEach(d => {
@@ -64,6 +65,7 @@ export const getFullTree = async () => {
     registers.forEach(r => {
       const model = modelMap[r.model_id];
       if (!model) return;
+      model.registers.push(r);
       model.devices.forEach(d => {
         deviceMap[d.id]
           .registers

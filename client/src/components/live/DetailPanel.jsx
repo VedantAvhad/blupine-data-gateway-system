@@ -36,6 +36,12 @@ const DetailPanel = ({
   liveData,
 }) => {
   const [selectedTag, setSelectedTag] = useState(null);
+  const deviceName = selected?.data?.name;
+  const deviceData = liveData?.[deviceName];
+  // ================= RESET TAG =================
+  useEffect(() => {
+    setSelectedTag(null);
+  }, [deviceName]);
   // ================= EMPTY =================
   if (!selected) {
     return (
@@ -46,12 +52,6 @@ const DetailPanel = ({
       </div>
     );
   }
-  const deviceName = selected?.data?.name;
-  const deviceData = liveData?.[deviceName];
-  // ================= RESET TAG =================
-  useEffect(() => {
-    setSelectedTag(null);
-  }, [deviceName]);
   // ================= NO DATA =================
   if (!deviceData) {
     return (

@@ -16,12 +16,14 @@ const RegisterForm = ({
   const [loading, setLoading] = useState(false);
 
   const [form, setForm] = useState({
-    name: selected?.data?.name || "",
+    display_name: selected?.data?.display_name || "",
     address: selected?.data?.address || "",
-    functionCode: selected?.data?.functionCode || 3,
-    type: selected?.data?.type || "FLOAT",
-    multiplier: selected?.data?.multiplier || 1,
+    function_code: selected?.data?.function_code ?? 3,
+    type: selected?.data?.type || "FLOAT32",
+    multiplier: selected?.data?.multiplier ?? 1,
     unit: selected?.data?.unit || "",
+    category: selected?.data?.category || "",
+    description: selected?.data?.description || "",
   });
 
   const handleChange = (key, value) => {
@@ -33,7 +35,7 @@ const RegisterForm = ({
 
   const handleSubmit = async () => {
 
-    if (!form.name.trim()) {
+    if (!form.display_name.trim()) {
       return alert("Register name required");
     }
 
@@ -47,12 +49,14 @@ const RegisterForm = ({
       const method = isEdit ? "PUT" : "POST";
 
       const body = {
-        name: form.name.trim(),
+        display_name: form.display_name.trim(),
         address: Number(form.address),
-        functionCode: Number(form.functionCode),
+        function_code: Number(form.function_code),
         type: form.type,
         multiplier: Number(form.multiplier),
         unit: form.unit.trim(),
+        category: form.category.trim(),
+        description: form.description.trim(),
       };
 
       if (!isEdit) {
@@ -90,9 +94,9 @@ const RegisterForm = ({
       <div>
         <h5>Register Details</h5>
 
-        <p><strong>Name:</strong> {selected.data.name}</p>
+        <p><strong>Name:</strong> {selected.data.display_name}</p>
         <p><strong>Address:</strong> {selected.data.address}</p>
-        <p><strong>Function:</strong> {selected.data.functionCode}</p>
+        <p><strong>Function:</strong> {selected.data.function_code}</p>
         <p><strong>Type:</strong> {selected.data.type}</p>
         <p><strong>Multiplier:</strong> {selected.data.multiplier}</p>
         <p><strong>Unit:</strong> {selected.data.unit}</p>
@@ -107,9 +111,9 @@ const RegisterForm = ({
       <input
         className="form-control mb-2"
         placeholder="Register Name"
-        value={form.name}
+        value={form.display_name}
         onChange={(e) =>
-          handleChange("name", e.target.value)
+          handleChange("display_name", e.target.value)
         }
       />
 
@@ -127,9 +131,9 @@ const RegisterForm = ({
         type="number"
         className="form-control mb-2"
         placeholder="Function Code"
-        value={form.functionCode}
+        value={form.function_code}
         onChange={(e) =>
-          handleChange("functionCode", e.target.value)
+          handleChange("function_code", e.target.value)
         }
       />
 
